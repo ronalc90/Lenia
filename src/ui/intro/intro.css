@@ -340,6 +340,89 @@
   }
 }
 
+/* ── a phone on its side (Gremlin v0.028 #1: 844×390, 915×412, 667×375): the spread with less of everything.
+   At the desktop sizes above, page 2's tape card ran over «Siguiente» and page 3's buttons fell off the screen;
+   below 700 px the picture shrank to a 50-px strip. Here the text takes half the width in smaller type,
+   «Saltar intro» sits in the corner, the buttons never shrink, and if the lines still do not fit (a very
+   large system font) they scroll inside their own box instead of over the buttons. ── */
+@media (min-aspect-ratio: 4/3) and (max-height: 500px) {
+  .bl-intro {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .bl-intro-art {
+    margin: 12px 0 12px max(12px, env(safe-area-inset-left, 0px));
+    border-radius: var(--bl-r-sm);
+    border: 1px solid var(--bl-plate-rule, #2a3540);
+    box-shadow: none;
+  }
+  .bl-intro-art::after {
+    display: none;
+  }
+  .bl-intro-top {
+    left: calc(max(12px, env(safe-area-inset-left, 0px)) + 12px);
+    right: auto;
+    top: 24px;
+    padding: 0;
+  }
+  .bl-intro-skip {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    background: transparent;
+    color: var(--bl-text2, #a7b3bf);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .bl-intro-skip:hover {
+    background: var(--bl-surface2, #1b232c);
+  }
+  .bl-intro-copy {
+    justify-content: safe center;
+    gap: 10px;
+    padding: 64px max(16px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) 16px;
+  }
+  .bl-intro-kicker,
+  .bl-intro-picker,
+  .bl-intro-nav {
+    flex: none;
+  }
+  .bl-intro-lines {
+    flex: 0 1 auto;
+    min-height: 0;
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* Unitless line heights: a large system font grows the lines with the letters (no clipped descenders). */
+  .bl-intro-ln.narr p {
+    font-size: var(--bl-fs-title);
+    line-height: 1.25;
+  }
+  .bl-intro-ln.say {
+    grid-template-columns: 44px 1fr;
+    padding: 6px 10px 6px 6px;
+  }
+  .bl-intro-face {
+    width: 44px;
+    height: 44px;
+  }
+  .bl-intro-say b {
+    line-height: 1.35;
+  }
+  .bl-intro-say p {
+    font-size: var(--bl-fs-body);
+    line-height: 1.3;
+  }
+  .bl-intro-nav {
+    margin-top: 0;
+  }
+  .bl-intro-look {
+    width: 60px;
+    height: 90px;
+  }
+}
+
 /* ── light theme: the text card is warm paper; the picture stays night ── */
 [data-theme='light'] .bl-intro {
   background: var(--bl-bg, #eef2f6);

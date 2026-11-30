@@ -19,6 +19,7 @@ import { drawBataCard, getPlayerLook, PLAYER_LOOK_IDS, PLAYER_LOOK_NAMES, setPla
 import { restartClass } from '../art/motion';
 import { Portrait } from '../art/portraits';
 import { loadPhoto } from '../art/photos';
+import { OwnPress } from './ownPress';
 import { INTRO_PHOTOS, paintScene, releaseSceneLayers } from './scenes';
 
 export const INTRO_STORAGE_KEY = 'bioluma.intro';
@@ -289,6 +290,19 @@ export function createIntro(root: HTMLElement, opts: IntroOptions): Intro {
     api.skip();
   });
   art.addEventListener('click', () => api.next());
+  // Gremlin v0.028 #1: the title screen opens the intro on the pointerdown of its tap, and that tap's click then
+  // landed on the picture (landscape) and turned page 1 at once. Only clicks pressed on the intro itself act.
+  const own = new OwnPress();
+  overlay.addEventListener('pointerdown', () => own.press(), true);
+  overlay.addEventListener(
+    'click',
+    (e) => {
+      if (own.click(e.detail === 0)) return;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
   function onKey(e: KeyboardEvent): void {
     if (!open) return;
     const k = e.key;
