@@ -302,6 +302,10 @@ try {
     b.game.actions.setSetting('quality', b.sim.gridW > 168 ? 'low' : 'medium');
     return { phase: b.game.view().session?.phase, grid: b.sim.gridW };
   });
+  // The drawer just closed: the page takes its back-button entry away on its next frame (ADR-032). Reload once it has,
+  // as a player would: a traversal still in flight at software-GL frame rates aborted the reload (net::ERR_ABORTED).
+  await page.waitForFunction(() => !history.state?.biolumaBackTrap, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(300);
   await page.reload();
   await page.waitForFunction(() => !!window.bioluma, null, { timeout: 60000 });
   await page.evaluate(() => Object.assign(window.bioluma.debugTime, { scale: 6, lockstep: true }));
