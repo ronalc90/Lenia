@@ -407,6 +407,7 @@ class BiolumaUI implements UI {
   /** (ADR-031) The Sembrar button, its price explainer and the streak chip by the counter. */
   private sowBtn!: SowButton;
   private sowWrap!: HTMLElement;
+  private sowRow!: HTMLElement;
   private sowInfo!: HTMLButtonElement;
   private streakChip!: StreakChip;
   /** Button presses this session (the drag hint), the run's «Aquí cabe mejor» already said. */
@@ -792,7 +793,10 @@ class BiolumaUI implements UI {
       this.sound('open');
       this.deps.onSeedPriceInfo?.();
     });
-    this.sowWrap = h('div', { class: 'sow-wrap', hidden: true }, this.sowBtn.el, this.sowInfo);
+    // Gremlin 2 #4: the row is one box (the price meter's chip goes in first, see updateDishUI) in a grid across the dish's bottom,
+    // so it slides left of the eraser on a narrow dish instead of running under it (ui.css .sow-wrap).
+    this.sowRow = h('div', { class: 'sow-row' }, this.sowBtn.el, this.sowInfo);
+    this.sowWrap = h('div', { class: 'sow-wrap', hidden: true }, this.sowRow);
     this.dishUI = h(
       'div',
       { class: 'bl-dish-ui' },
@@ -2031,7 +2035,7 @@ class BiolumaUI implements UI {
     show(this.sowWrap, sowing && !this.sowBtn.el.hidden);
     show(this.modePill, !sowing);
     toggle(this.el, 'sow-on', sowing);
-    if (sowing && this.seedMeterSlot.parentElement !== this.sowWrap) this.sowWrap.prepend(this.seedMeterSlot);
+    if (sowing && this.seedMeterSlot.parentElement !== this.sowRow) this.sowRow.prepend(this.seedMeterSlot);
 
     // Buffs
     reconcile(

@@ -5321,22 +5321,34 @@ button.chip {
   color: var(--good);
 }
 
-/* ── ADR-031 (docs/MECANICAS.md §3.1, §6.1): the Sembrar button, its drag preview, the streak chip ── */
+/* ── ADR-031 (docs/MECANICAS.md §3.1, §6.1): the Sembrar button, its drag preview, the streak chip ──
+   Gremlin 2 #4: centred on the dish, the row's (i) sat 8 px inside the eraser at 320 px (1004 px² with a large system
+   font). The row (Sembrar, its (i) and the chip over them) is one box in a grid across the dish's bottom, between two
+   flexible sides; the right side is never thinner than the eraser and the air beside it (48 + 8). Where both sides
+   have room the row is centred as before; where they do not, it slides left of the eraser instead of under it. */
 .sow-wrap {
   position: absolute;
-  left: 50%;
+  left: 10px;
+  right: 10px;
   bottom: 10px;
-  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(56px, 1fr);
+  container: sow / inline-size;
+  pointer-events: none;
+}
+.sow-row {
+  grid-column: 2;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   pointer-events: none;
 }
-.sow-wrap > * {
+.sow-row > * {
   pointer-events: auto;
 }
 /* The price meter's reason chip floats above the button (never resizing it). */
-.sow-wrap > .mp-meter {
+.sow-row > .mp-meter {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 6px);
@@ -5484,6 +5496,25 @@ button.chip {
   border: 1px solid var(--line-2);
   background: rgba(14, 19, 26, 0.86);
   color: var(--dim);
+}
+/* At 320 px the widest row («Llena (7 de 7)» and its (i), 229 px; 274 px with a 24-px system font) does not fit
+   beside the eraser even slid left: the button tightens its padding and gaps, and its words may take a second line
+   (the button grows upwards) rather than run under the eraser. The row's box is 284 px on a 320-px phone in the
+   light theme (under 290 px) and 324 px on a 360-px one with a 24-px system font (13.5 rem). */
+@container sow (max-width: 290px) or (max-width: 13.5rem) {
+  .sow-row {
+    gap: 6px;
+  }
+  .sow-btn {
+    gap: 6px;
+    height: auto;
+    min-height: 64px;
+    padding: 0 12px 0 8px;
+  }
+  .sow-btn .sow-sub {
+    white-space: normal;
+    text-wrap: balance;
+  }
 }
 .bl.sow-on .copy-btn {
   bottom: 86px;
