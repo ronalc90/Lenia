@@ -4330,9 +4330,6 @@
   z-index: 6;
 }
 @media (max-width: 380px) {
-  .hud-clock .ss-time small {
-    display: none;
-  }
   .bl-hud .ess-val {
     font-size: var(--bl-fs-title);
   }
@@ -4689,14 +4686,32 @@
   color: var(--danger-text);
   border-color: color-mix(in srgb, var(--danger-text) 45%, transparent);
 }
-/* The clock keeps one width whatever its label says («SESIÓN 1», «EN PAUSA»): pausing never nudges the HUD
-   (tests/e2e/layout-shift.mjs). 140 px holds the widest label next to the dial. */
-.bl:not(.is-wide) .hud-clock .ss-hud {
-  min-width: 140px;
-  max-width: 100%;
-  justify-content: center;
+/* ── The phone HUD's clock (Gremlin v0.028 #2–#4) ──
+   The LUZ counter keeps the width its figures need and the clock takes the rest of the row, up to the menu
+   buttons. At 320 px the counter used to shrink under its own «25» and the 140-px pill sat 51 px over it; at
+   390 px the pill cut its label («⏸ EN PA…», «SESSIO…»), and with a large system font everything spilled.
+   Now the pill is exactly as wide as its slot (never as its label: pausing never nudges anything, CLS 0), and
+   what is inside steps down as the slot narrows: a 40-px dial, a 28-px dial, no dial. The steps are in rem, so
+   a large system font steps down sooner. The counter keeps its 4-digit reservation (the row's cells keep their
+   size up to «9.999», CICLO §15). «…» stays only as a last resort. */
+.bl:not(.is-wide) .bl-hud .hud-ess {
+  flex: none;
+  padding-right: 2px;
 }
-/* QA-4: a label never widens the pill over the LUZ counter or the Journal: it ends in «…» inside it. */
+.bl:not(.is-wide) .hud-clock {
+  container: hud-clock / inline-size;
+}
+.bl:not(.is-wide) .hud-clock .ss-hudwrap {
+  width: 100%;
+}
+.bl:not(.is-wide) .hud-clock .ss-hud {
+  width: 100%;
+  min-width: 0;
+  max-width: 11.5rem;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+}
 .bl:not(.is-wide) .hud-clock .ss-time {
   min-width: 0;
 }
@@ -4707,6 +4722,42 @@
 /* «Despertando» fits the pill without its tracking (390 px: «DESPERT…»). */
 .bl:not(.is-wide) .hud-clock .ss-hud.waking .ss-time small {
   letter-spacing: 0;
+}
+/* Room for «Session 100» (77 px) beside a 40-px dial: 8.75rem; beside a 28-px one: 7.75rem. */
+@container hud-clock (max-width: 8.75rem) {
+  .hud-clock .ss-dial {
+    width: 28px;
+    height: 28px;
+  }
+  .hud-clock .ss-dial svg.face {
+    width: 100%;
+    height: 100%;
+  }
+  .bl:not(.is-wide) .hud-clock .ss-hud {
+    gap: 4px;
+    padding-right: 8px;
+  }
+}
+@container hud-clock (max-width: 7.75rem) {
+  .hud-clock .ss-dial {
+    display: none;
+  }
+  .bl:not(.is-wide) .hud-clock .ss-hud {
+    padding: 3px 6px;
+  }
+}
+/* A narrow phone (or a large system font: em follows it) drops the engraved «LUZ» beside the figure (the drop
+   and «luz/s» say what it is; the button's label still reads it) and reserves less for the rate. */
+@media (max-width: 22.4375em) {
+  .bl:not(.is-wide) .ess-label {
+    display: none;
+  }
+  .bl:not(.is-wide) .hud-ess {
+    gap: 6px;
+  }
+  .bl:not(.is-wide) .ess-rate {
+    min-width: 6.5ch;
+  }
 }
 /* A phone HUD has room for "Sesión 1", not for "Siembra para empezar" (the dish says "¡Toca aquí!"). */
 .bl:not(.is-wide) .hud-clock .ss-time small.w {
