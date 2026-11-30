@@ -21,6 +21,7 @@ import { bestTapIndex, cardHoldOk, dropAt, dropsOnSegment, motesOnSegment, pillT
 import { boostDenial, deniedShortKey } from './boostWhy';
 import { copyPick } from './copyPick';
 import { HandGather } from './handGather';
+import { offlineCardShows } from './offlineCard';
 import { installScreenGuard, PressGuard, screenChanged } from './pressGuard';
 import { stackLabel, type LabelObstacles, type LabelPlacement, type StackRequest } from './labelPlace';
 import { FlyLayer, flyDuration } from './fx/fly';
@@ -1252,7 +1253,8 @@ class BiolumaUI implements UI {
     const now = performance.now();
     if (Math.abs(this.lastOffline.seconds - seconds) < 1 && now - this.lastOffline.at < 3000) return;
     this.lastOffline = { at: now, seconds };
-    if (seconds < 1 && essence <= 0) return;
+    // Gremlin v0.028 #5: no «+0 de luz en 1 min» card, nor any over the session start card (offlineCard.ts).
+    if (!offlineCardShows({ seconds, essence, sessions: this.v?.cycle === 'sessions' })) return;
     this.modals.find('offline')?.close();
     openOffline(this.modals, seconds, essence, !!this.v?.settings.reduceMotion);
   }
