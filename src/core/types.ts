@@ -793,8 +793,9 @@ export interface GameActions {
   /** (game, sessions) Buy an Abono (production ×BOOST_MULT for the rest of the session). */
   buyBoost?(): boolean;
   /**
-   * (game, ADR-030) Collect one drop of Luz into the wallet, full or not (works while the dish is paused).
-   * Returns the Luz collected (0 if the drop is gone).
+   * (game, ADR-030) Collect one drop of Luz into the wallet, full or not. While only VELA's line holds the dish it
+   * still works; under the player's pause, a sheet or a card the hand is frozen and it collects nothing (ADR-031,
+   * amendment v0.029). Returns the Luz collected (0 if the drop is gone or the hand is frozen).
    */
   collect?(dropId: number): number;
   /** (game, ADR-030) A tap: collect every drop within rCells of a grid point (and the drop of a creature there). */
