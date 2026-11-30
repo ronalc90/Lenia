@@ -508,3 +508,23 @@ nueva antes de la 5.ª):
   los Mundos.
 - Lo que queda: la espera del idle es su Mundo 3 (15 Datos, comprado en S10 porque su plan compra antes reloj, pipetas y
   Gotero), no un precio; la del kid, que compra al azar y juega un Mundo al azar la mitad de las veces.
+
+## 12. Sembrar dice lo mismo que «Caben N más» (Gremlin v0.028 #2, v0.029): el bot antes y después
+
+El Gremlin vio «Sembrar · Sin sitio» bajo «Caben 2 más» en una placa casi vacía, y el botón parpadeaba entre «Sin sitio» y
+«4 de luz» cada 2–5 s. Dos cambios de regla (ADR-031, enmienda v0.029):
+- el botón planea para las formas parecidas («variantes») de un Mundo solo cuando ya se pueden sembrar (el O4i del Mundo
+  clásico, 16,5 celdas a R 13, no dejaba sitio junto a un solo cuerpo en la placa de Ø128);
+- un único veredicto de sitio (`sowRoom`): se cierra al instante y se reabre solo tras `SOW_ROOM_SETTLE_S` = 1,5 s seguidos con
+  hueco; el botón, la línea y cualquier gesto de sembrar lo obedecen. Corre con la placa y bajo la frase de VELA.
+
+`npx vite-node scripts/session-bot.ts 40 3`, antes → después (el bot juega en un toro, así que la geometría de Ø128 casi no
+se nota):
+- **Sesiones 1–12 idénticas** en todas las políticas; desde la S13 solo cambia el azar de la simulación.
+- **G1 (sin bajones):** planner 0 → 0, greedy 0 → 0, tapper 1 (S13 −1 %) → 0, idle (desde S3) 4 → 5, todos de 0–2 % salvo el
+  de S4 (−16 %, el mismo de §10 y §11).
+- **G3b:** mínimo ×1,50 → ×1,48 (mediana ×1,54 → ×1,54). G3a, G3c, G6 y G8 siguen en verde (G6: 113 de luz · 23 Datos · 4
+  compras · primera a los 27 s, igual).
+- Medido en la placa real (CPU, Ø128, 6 semillas × 40 s): de 28 a 22 cambios «listo ⇄ sin sitio», y ninguna ventana de sitio
+  de menos de 1,5 s (antes había parpadeos de 0,2–0,7 s). El botón está gris algo más a menudo (del 4 % al 11 % de los
+  fotogramas): es sitio que de verdad no hay.
