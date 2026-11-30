@@ -1518,7 +1518,7 @@ class BiolumaUI implements UI {
       }
     }
     // A toast too long for the slot between the dish's top corner buttons goes across the dish, under them (Gremlin 2 #5).
-    const wide = `${toastWideTop(parseInt(toast, 10), this.cornerFabsBottom())}px`;
+    const wide = `${toastWideTop(parseInt(toast, 10), this.cornerFabsBottom(), this.velaTopBoxBottom())}px`;
     if (v + toast + wide !== this.topInset) {
       this.topInset = v + toast + wide;
       document.documentElement.style.setProperty('--sty-top', v);
@@ -1531,6 +1531,19 @@ class BiolumaUI implements UI {
       this.dockH = dockH;
       document.documentElement.style.setProperty('--bl-dock-h', `${dockH}px`);
     }
+  }
+
+  /**
+   * Where VELA's box ends (dish px) while it hangs at the top of the dish; 0 when it is hidden, held or at the bottom.
+   * A wide toast goes under it instead of behind it (toasts.ts toastWideTop).
+   */
+  private velaTopBoxBottom(): number {
+    const box = document.querySelector<HTMLElement>('.sty-box');
+    if (!box || box.hidden || box.style.visibility === 'hidden') return 0;
+    const r = box.getBoundingClientRect();
+    const d = this.dishUI.getBoundingClientRect();
+    if (r.height <= 0 || d.height <= 0 || r.top > d.top + d.height / 2) return 0;
+    return Math.max(0, Math.round(r.bottom - d.top));
   }
 
   /** Where the dish's buttons in its top corners end (dish px): Pausa, Limpiar placa and, when shown, Velocidad, Centrar. */

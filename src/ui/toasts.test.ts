@@ -81,6 +81,13 @@ describe('a toast never clips its text (Gremlin 2 #5)', () => {
     expect(toastWideTop(96, 58)).toBe(96);
   });
 
+  it('with VELA\'s box hanging at the top of the dish, the wide toast goes under her box, not behind it', () => {
+    // 320×568 tutorial: «Nueva nota en la Bitácora» sat at 121 px, under her box (127…239 px), unseen.
+    expect(toastWideTop(52, 53, 171)).toBe(171 + TOAST_GAP);
+    // No box at the top (0): as before.
+    expect(toastWideTop(52, 53, 0)).toBe(53 + TOAST_GAP);
+  });
+
   const rules = (sel: string) => css.split(sel + ' {').slice(1).map((r) => r.slice(0, r.indexOf('}')));
 
   it('its text is never cut: no line clamp, no ellipsis, long words break', () => {

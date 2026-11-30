@@ -43,9 +43,14 @@ export function toastWide(textHeight: number, lineHeight: number): boolean {
   return lineHeight > 0 && textHeight > lineHeight * TOAST_NARROW_LINES + 1;
 }
 
-/** Where a wide toast starts (dish px): under the objective as every toast (`toastTop`) and under the corner buttons. */
-export function toastWideTop(toastTop: number, cornerBottom: number): number {
-  return Math.max(toastTop, cornerBottom + TOAST_GAP);
+/**
+ * Where a wide toast starts (dish px): under the objective as every toast (`toastTop`), under the corner buttons and,
+ * while VELA's box hangs at the top of the dish (`velaBottom`, 0 when it does not), under her box: she starts below the
+ * corner buttons too, and a wide toast there was drawn behind her, unseen («Nueva nota en la Bitácora» in the 320-px
+ * tutorial).
+ */
+export function toastWideTop(toastTop: number, cornerBottom: number, velaBottom = 0): number {
+  return Math.max(toastTop, cornerBottom + TOAST_GAP, velaBottom > 0 ? velaBottom + TOAST_GAP : 0);
 }
 
 /** A finger that moves farther than this is not a tap. */
