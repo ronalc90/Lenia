@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bestTapIndex,
   CARD_TAP_QUIET_MS,
   cardHoldOk,
   dropsOnSegment,
@@ -215,5 +216,20 @@ describe('the creature card is a long press only, never during a streak (QA-3 §
     expect(pillTapRoute(stable, { pulsing: true, streaking: true, easyPulse: true })).toBe('pulse');
     expect(pillTapRoute(stable, { pulsing: false, streaking: false, easyPulse: false })).toBe('card');
     expect(pillTapRoute({ state: 'born', behavior: null }, { pulsing: true, streaking: false, easyPulse: false })).toBe('none');
+  });
+});
+
+// Gremlin v0.028 #4: a tap with several fingers is one tap, for the finger that hits something.
+describe('several fingers at once (bestTapIndex)', () => {
+  it('the tap goes to the finger on the Spark, a glimmer, a creature or a drop, in that order', () => {
+    expect(bestTapIndex(['ripple', 'pulse', 'ripple'])).toBe(1);
+    expect(bestTapIndex(['pulse', 'catch'])).toBe(1);
+    expect(bestTapIndex(['collect', 'pulse', 'golden'])).toBe(2);
+    expect(bestTapIndex(['grey', 'collect'])).toBe(1);
+    expect(bestTapIndex(['pulse', 'pulse'])).toBe(0);
+  });
+  it('fingers on empty agar or a forming seed: the first finger', () => {
+    expect(bestTapIndex(['ripple', 'grey', 'none'])).toBe(0);
+    expect(bestTapIndex([])).toBe(0);
   });
 });

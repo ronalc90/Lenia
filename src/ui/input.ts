@@ -4,7 +4,10 @@
  *  - long press 400 ms → bigTap: a creature's card, or the big seed (or double tap in one-touch mode)
  *  - one-finger drag → what `dragStart` says: guide a swimmer ('steer') or collect the drops under the
  *    finger ('sweep'); otherwise the brush (when unlocked) or erase drag (eraser mode); never pans
- *  - two fingers → pinch zoom + pan through the Camera
+ *  - two fingers → pinch zoom + pan through the Camera, once a finger moves past the slop; fingers that land and
+ *    lift without moving are ONE tap, where `pickTap` says (Gremlin v0.028 #4: a child taps a creature with two or
+ *    five fingers at once and got nothing). No time limit, like one finger in a session: on a 3–5 fps page a 60 ms
+ *    two-finger tap arrived 0.5–2 s apart; a still hand that lifts is one tap, never a card
  *  - desktop: wheel zoom, right-click (and right-drag) erases
  *
  * In lab sessions (`quickTaps`, ADR-031, docs/MECANICAS.md §3.4, §7.3) taps are the game: every tap lands at
@@ -47,6 +50,11 @@ export interface DishInputHooks {
    * «Pulso fácil» on): it taps EASY_PULSE_HZ times a second instead of opening a card.
    */
   holdPulse?(px: number, py: number): boolean;
+  /**
+   * (Gremlin v0.028 #4) Several fingers tapped at once: the index of the point the one tap is for (the finger on a
+   * creature, say). Without it, the first finger's.
+   */
+  pickTap?(pts: readonly { x: number; y: number }[]): number;
 }
 
 const LONG_PRESS_MS = 400;
@@ -98,6 +106,13 @@ export class DishInput {
   /** «Pulso fácil»: the held finger's repeat timer, and whether it tapped already (then lifting adds none). */
   private easyTimer = 0;
   private easyFired = false;
+  /**
+   * The fingers of this touch, from the first one down until the last one up: where each landed, and whether the
+   * gesture stopped being a tap (a finger moved past its slop, a drag or a long press took it). Several fingers that
+   * land and lift together are one tap (one pulse: never one per finger, so a hand cannot feed the streak faster
+   * than a finger; the game's TAP_HITS_MAX_PER_S still caps them).
+   */
+  private burst: { pts: { x: number; y: number }[]; moved: boolean } | null = null;
 
   constructor(
     private el: HTMLElement,
@@ -131,6 +146,11 @@ export class DishInput {
     const s = this.slop(ptr.type);
     if (!this.quick() || performance.now() - ptr.t0 >= QUICK_TAP_MS) return s;
     return Math.max(s, QUICK_SLIDE_PX);
+  }
+
+  /** The finger has left the slop around where it landed (a tap's fingers stay inside it). */
+  private movedOff(ptr: Ptr): boolean {
+    return Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy) > this.dragSlop(ptr);
   }
 
   private clearEasy(): void {
@@ -179,6 +199,12 @@ export class DishInput {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     this.ptrs.set(e.pointerId, { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y, t0: performance.now(), type: e.pointerType });
+    if (this.ptrs.size === 1) this.burst = { pts: [{ x: p.x, y: p.y }], moved: false };
+    else if (this.burst) {
+      this.burst.pts.push({ x: p.x, y: p.y });
+      // The first finger was already dragging, held or sliding: this is no tap any more.
+      if (this.dragging !== 'none' || this.longFired || this.easyFired || [...this.ptrs.values()].some((q) => this.movedOff(q))) this.burst.moved = true;
+    }
 
     if (this.ptrs.size === 2) {
       // Second finger: switch to pinch, cancel everything single-finger.
@@ -260,6 +286,14 @@ export class DishInput {
     ptr.x = p.x;
     ptr.y = p.y;
 
+    if (this.pinched && this.burst && !this.burst.moved) {
+      // Fingers tapping together stay a tap until one leaves its slop; only then does the camera move (from here:
+      // no jump).
+      if (!this.movedOff(ptr)) return;
+      this.burst.moved = true;
+      if (this.pinch) this.pinch = this.pinchState();
+      return;
+    }
     if (this.ptrs.size >= 2 && this.pinch) {
       const now = this.pinchState();
       const f = now.d / this.pinch.d;
@@ -344,12 +378,20 @@ export class DishInput {
       return;
     }
     const wasPinch = this.pinched;
+    const burst = this.burst;
+    this.burst = null;
     this.pinched = false;
     this.pinch = null;
     if (wasPinch || this.longFired || this.easyFired || this.dragging !== 'none') {
       this.endDrag();
       this.dragging = 'none';
       this.lastStroke = null;
+      // Gremlin v0.028 #4: fingers that landed and lifted together without moving are one tap.
+      if (wasPinch && burst && !burst.moved && !this.longFired && !this.easyFired) {
+        const i = this.hooks.pickTap?.(burst.pts) ?? 0;
+        const at = burst.pts[i >= 0 && i < burst.pts.length ? i : 0];
+        this.handleTap(at.x, at.y);
+      }
       return;
     }
     this.handleTap(ptr.sx, ptr.sy);
@@ -383,6 +425,7 @@ export class DishInput {
   private onCancel = (e: PointerEvent): void => {
     this.ptrs.delete(e.pointerId);
     this.clearLong();
+    this.burst = null; // a cancelled touch taps nothing
     if (this.ptrs.size === 0) {
       this.pinched = false;
       this.pinch = null;

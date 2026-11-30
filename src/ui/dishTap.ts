@@ -247,6 +247,25 @@ function routeSession(g: Gesture, x: number, y: number, s: TapScene, reach?: Tap
 }
 
 /**
+ * Gremlin v0.028 #4: several fingers tapped the dish at once; which one the single tap is for. What each finger
+ * would hit, by `kinds` (a route kind, or 'golden' for the Spark): the Spark first, then a glimmer, a creature
+ * (its pulse), a loose drop; otherwise the first finger. Ties go to the earlier finger.
+ */
+export function bestTapIndex(kinds: readonly string[]): number {
+  let best = 0;
+  let rank = Infinity;
+  for (let i = 0; i < kinds.length; i++) {
+    const r = TAP_PRIORITY.indexOf(kinds[i]);
+    if (r >= 0 && r < rank) {
+      rank = r;
+      best = i;
+    }
+  }
+  return best;
+}
+const TAP_PRIORITY: readonly string[] = ['golden', 'catch', 'pulse', 'collect'];
+
+/**
  * A tap on a creature's status pill (its name, «Gira»…). Outside sessions: a behaviour pill explains itself, a stable
  * creature's opens its card. In a session (ADR-031) the card is a long press only (QA-3 §2: fast taps on a swimmer
  * landed on its pill and the card swallowed the next ones): the pill pulses its creature; a behaviour pill explains

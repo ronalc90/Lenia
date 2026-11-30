@@ -17,7 +17,7 @@ import { fmt, fmtClock, fmtDuration, fmtRate, fmtShort } from './format';
 import { behaviorName, getLang, setLang, stateName, t, tx } from './i18n';
 import { icon, logo } from './icons';
 import { DishInput } from './input';
-import { cardHoldOk, dropAt, dropsOnSegment, motesOnSegment, pillTapRoute, routeTap, SweepHits, type TapReach } from './dishTap';
+import { bestTapIndex, cardHoldOk, dropAt, dropsOnSegment, motesOnSegment, pillTapRoute, routeTap, SweepHits, type TapReach } from './dishTap';
 import { boostDenial, deniedShortKey } from './boostWhy';
 import { copyPick } from './copyPick';
 import { HandGather } from './handGather';
@@ -902,6 +902,11 @@ class BiolumaUI implements UI {
       // ADR-031 (PB): in a session every tap lands at once; «Pulso fácil» holds pulse a creature.
       quickTaps: () => this.overlay.pulseMode,
       holdPulse: (x, y) => this.overlay.pulseMode && !!this.v?.settings.easyPulse && routeTap('tap', x, y, this.overlay.tapScene()).kind === 'pulse',
+      // Gremlin v0.028 #4: several fingers at once are one tap, for the finger on the Spark, a glimmer or a creature.
+      pickTap: (pts) => {
+        const scene = this.overlay.tapScene();
+        return bestTapIndex(pts.map((p) => (this.nearGolden(p.x, p.y) ? 'golden' : routeTap('tap', p.x, p.y, scene).kind)));
+      },
     });
     this.relabelStatic();
   }
@@ -2137,9 +2142,14 @@ class BiolumaUI implements UI {
 
   // ───────────────────────────── dish taps ─────────────────────────────
 
-  private hitGolden(px: number, py: number): boolean {
+  /** The Spark is under the finger at (px, py). */
+  private nearGolden(px: number, py: number): boolean {
     const gs = this.overlay.goldenScreen();
-    if (gs && Math.hypot(gs.x - px, gs.y - py) <= 36) {
+    return !!gs && Math.hypot(gs.x - px, gs.y - py) <= 36;
+  }
+
+  private hitGolden(px: number, py: number): boolean {
+    if (this.nearGolden(px, py)) {
       this.actions.collectGolden();
       this.vibrate([12, 30, 12]);
       return true;

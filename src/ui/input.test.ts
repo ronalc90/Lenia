@@ -23,8 +23,9 @@ interface Log {
   drags: string[];
 }
 
-function rig(opts: Partial<DishInputHooks> = {}): { dish: FakeDish; log: Log } {
+function rig(opts: Partial<DishInputHooks> = {}): { dish: FakeDish; log: Log; camera: Camera } {
   const dish = new FakeDish();
+  const camera = new Camera(128, 128, 400, 400);
   const log: Log = { taps: [], big: 0, drags: [] };
   const hooks: DishInputHooks = {
     tap: (x, y) => log.taps.push([x, y]),
@@ -44,8 +45,8 @@ function rig(opts: Partial<DishInputHooks> = {}): { dish: FakeDish; log: Log } {
     dragEnd: () => log.drags.push('end'),
     ...opts,
   };
-  new DishInput(dish as unknown as HTMLElement, new Camera(128, 128, 400, 400), hooks);
-  return { dish, log };
+  new DishInput(dish as unknown as HTMLElement, camera, hooks);
+  return { dish, log, camera };
 }
 
 describe('the finger on the dish (input.ts, ADR-031, MECANICAS §3.4, §7.3)', () => {
@@ -180,5 +181,87 @@ describe('the finger on the dish (input.ts, ADR-031, MECANICAS §3.4, §7.3)', (
     vi.advanceTimersByTime(80);
     dish.fire('pointerup', 100, 100);
     expect(log.taps.length).toBe(EASY_PULSE_HZ + 1);
+  });
+
+  // Gremlin v0.028 #4: two fingers on a creature at once paid +0 in 5 taps, five fingers +0 in 6; one finger +6 in 5.
+  it('two fingers that land and lift together are one tap', () => {
+    const { dish, log, camera } = rig({ quickTaps: () => true });
+    const scale = camera.scale;
+    for (let i = 0; i < 5; i++) {
+      dish.fire('pointerdown', 100, 100, 1);
+      dish.fire('pointerdown', 106, 106, 2);
+      vi.advanceTimersByTime(60);
+      dish.fire('pointerup', 100, 100, 1);
+      dish.fire('pointerup', 106, 106, 2);
+      vi.advanceTimersByTime(300);
+    }
+    expect(log.taps).toEqual(Array.from({ length: 5 }, () => [100, 100]));
+    expect(camera.scale).toBe(scale); // a tap never zooms
+  });
+
+  it('five fingers at once are one tap, where pickTap says (never one tap per finger)', () => {
+    const fingers: [number, number][] = [
+      [60, 100],
+      [80, 90],
+      [100, 100],
+      [120, 92],
+      [140, 104],
+    ];
+    const seen: number[] = [];
+    const { dish, log } = rig({
+      quickTaps: () => true,
+      pickTap: (pts) => {
+        seen.push(pts.length);
+        return pts.findIndex((p) => p.x === 100); // the finger on the creature
+      },
+    });
+    fingers.forEach(([x, y], i) => dish.fire('pointerdown', x, y, i + 1));
+    vi.advanceTimersByTime(80);
+    // A finger may slide a little while it taps.
+    dish.fire('pointermove', 82, 93, 2);
+    fingers.forEach(([x, y], i) => dish.fire('pointerup', x, y, i + 1));
+    expect(seen).toEqual([5]);
+    expect(log.taps).toEqual([[100, 100]]);
+  });
+
+  it('a pinch that opens its fingers zooms and taps nothing', () => {
+    const { dish, log, camera } = rig({ quickTaps: () => true });
+    const scale = camera.scale;
+    dish.fire('pointerdown', 150, 200, 1);
+    dish.fire('pointerdown', 250, 200, 2);
+    vi.advanceTimersByTime(30);
+    for (let k = 1; k <= 6; k++) {
+      dish.fire('pointermove', 150 - 10 * k, 200, 1);
+      dish.fire('pointermove', 250 + 10 * k, 200, 2);
+      vi.advanceTimersByTime(16);
+    }
+    dish.fire('pointerup', 90, 200, 1);
+    dish.fire('pointerup', 310, 200, 2);
+    expect(log.taps).toEqual([]);
+    expect(camera.scale).toBeGreaterThan(scale);
+  });
+
+  it('on a slow page a two-finger tap that arrives late is still a tap, and a still hand that lifts is one tap, never a card', () => {
+    const { dish, log } = rig({ quickTaps: () => true, holdTarget: () => true });
+    dish.fire('pointerdown', 100, 100, 1);
+    dish.fire('pointerdown', 106, 106, 2);
+    vi.advanceTimersByTime(2000); // 3 fps: the lift came two seconds later
+    dish.fire('pointerup', 100, 100, 1);
+    dish.fire('pointerup', 106, 106, 2);
+    expect(log.taps).toEqual([[100, 100]]);
+    expect(log.big).toBe(0);
+  });
+
+  it('a second finger landing on a sweep already under way taps nothing', () => {
+    const { dish, log } = rig({ quickTaps: () => true });
+    dish.fire('pointerdown', 100, 100, 1);
+    vi.advanceTimersByTime(200);
+    dish.fire('pointermove', 140, 100, 1);
+    dish.fire('pointerdown', 200, 200, 2);
+    vi.advanceTimersByTime(50);
+    dish.fire('pointerup', 140, 100, 1);
+    dish.fire('pointerup', 200, 200, 2);
+    expect(log.taps).toEqual([]);
+    expect(log.drags).toEqual(['start', 'move', 'end']);
   });
 });
