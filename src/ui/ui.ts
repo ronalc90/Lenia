@@ -621,6 +621,8 @@ class BiolumaUI implements UI {
         this.prefs.textSize = sz;
         this.savePrefs();
         this.applyTextSize();
+        // The landscape Sembrar column is sized in rem and the dish does not resize: lay it out again (code review v0.029).
+        requestAnimationFrame(() => this.relayoutDish());
       },
       introVisible: (tab) => !this.prefs.intros.includes(tab) && !this.deps.isNarrating?.(),
       dismissIntro: (tab) => {
@@ -3076,6 +3078,9 @@ class BiolumaUI implements UI {
     });
   }
 
+  /** Lays the dish out again (bindResize applyDish): for changes no observer sees, like the text size. */
+  private relayoutDish: () => void = () => {};
+
   private bindResize(): void {
     let dprMq: MediaQueryList | null = null;
     const applyDish = () => {
@@ -3118,6 +3123,7 @@ class BiolumaUI implements UI {
       watchDpr();
     };
     watchDpr();
+    this.relayoutDish = applyDish;
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => applyDish()).observe(this.dish);
       new ResizeObserver(() => applyDish()).observe(this.deps.glCanvas);
