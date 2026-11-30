@@ -48,8 +48,10 @@ function runOne(file) {
     const timer = setTimeout(() => child.kill('SIGKILL'), capMs(file.slice(0, 2)));
     child.on('close', (code) => {
       clearTimeout(timer);
-      const verdict = code === 0 ? 'PASS' : code === 2 ? 'INCONCLUSIVE' : code === 1 ? 'FAIL' : `ERROR (${code ?? 'killed'})`;
-      const line = out.trim().split('\n').filter((l) => /^(PASS|FAIL|INCONCLUSIVE)/.test(l)).pop() ?? out.trim().split('\n').slice(-3).join(' | ');
+      const said = out.trim().split('\n').filter((l) => /^(PASS|FAIL|INCONCLUSIVE)/.test(l)).pop();
+      // Exit 1 without its «FAIL: …» line is the script crashing (a wait that timed out), not the bug: say so.
+      const verdict = code === 0 ? 'PASS' : code === 2 ? 'INCONCLUSIVE' : code === 1 && said?.startsWith('FAIL') ? 'FAIL' : `ERROR (${code ?? 'killed'})`;
+      const line = said ?? (out.match(/^\w*Error[^\n]*/m)?.[0] ?? out.trim().split('\n').slice(-3).join(' | '));
       console.log(`${verdict.padEnd(12)} ${file} (${Math.round((Date.now() - t0) / 1000)} s) ${line}`);
       done(verdict);
     });
