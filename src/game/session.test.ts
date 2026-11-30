@@ -33,6 +33,7 @@ import {
   warnSeconds,
   validateResearch,
   validateSession,
+  velaLine,
   type ResearchState,
   type SessionEvent,
   type SessionState,
@@ -274,6 +275,21 @@ describe('summary and banking', () => {
     expect(research.records).toEqual({ essence: 4.5 * C.DATOS_ESSENCE_DIV, eps: 3.2, creatures: 2, species: 1 });
     expect(research.history).toHaveLength(1);
     expect(recentDatos(research)).toEqual([sum.datos.total]);
+  });
+
+  // Gremlin v0.028 #3: «Luz recogida 14 · ÷ 25 · 0 Datos» and, under it, «Tu luz se volvió Datos».
+  it('VELA says the light became Datos only when it gave at least one', () => {
+    const div = C.DATOS_ESSENCE_DIV;
+    const few = playOne(freshResearch(), div - 11).sum;
+    expect(few.datos.fromEssence).toBe(0);
+    expect(few.vela).toBe('firstFew');
+    expect(velaLine(few.vela).es).not.toMatch(/se volvió Datos/);
+    expect(velaLine(few.vela).en).not.toMatch(/became Data/);
+    expect(velaLine(few.vela).es).toContain(`Cada ${div} de luz es 1 Dato`);
+    expect(velaLine(few.vela).en).toContain(`Every ${div} glow is 1 Data`);
+    const one = playOne(freshResearch(), div).sum;
+    expect(one.datos.fromEssence).toBe(1);
+    expect(one.vela).toBe('first');
   });
 
   it('beating a record shows it and pays a Dato', () => {

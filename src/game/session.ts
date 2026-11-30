@@ -703,7 +703,8 @@ export function sessionPreview(r: ResearchState, s: SessionState, fx: TreeEffect
 
 /** Which VELA line closes the end card. */
 export function velaKey(s: SessionState, d: DatosBreakdown, records: RecordHit[], nightIsReady: boolean, fx: TreeEffects): VelaKey {
-  if (s.n === 1) return 'first';
+  // Gremlin v0.028 #3: «Tu luz se volvió Datos» only when the light did give a Dato.
+  if (s.n === 1) return d.fromEssence >= 1 ? 'first' : 'firstFew';
   if (nightIsReady) return 'night';
   if (s.newSpecies.length) return 'newSpecies';
   if (records.length) return 'record';

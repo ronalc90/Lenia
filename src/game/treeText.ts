@@ -595,6 +595,12 @@ export const SESSION_UI = {
 /** VELA's line on the end card (≤ 14 words each). Picked by session.ts `velaLine`. */
 export const VELA_LINES = {
   first: t('¡Primera sesión! Tu luz se volvió Datos. Ahora, al Árbol.', 'First session! Your glow became Data. Now, to the Tree.'),
+  // Gremlin v0.028 #3: under DATOS_ESSENCE_DIV Luz the light gives 0 Datos (the report says «÷ 25 · 0 Datos»), and
+  // «Tu luz se volvió Datos» contradicted it; this one says how light becomes Datos.
+  firstFew: t(
+    `¡Primera sesión! Cada ${C.DATOS_ESSENCE_DIV} de luz es 1 Dato. Ahora, al Árbol.`,
+    `First session! Every ${C.DATOS_ESSENCE_DIV} glow is 1 Data. Now, to the Tree.`,
+  ),
   newSpecies: t('¡Una especie nueva! Ya está en el Bestiario. Anotado.', 'A new species! It is in the Bestiary now. Noted.'),
   record: t('¡Récord! Esto va directo al informe.', 'A record! This goes straight into the report.'),
   poor: t('Hoy salió poco. Pero aprendimos algo. ¡Otra vez!', 'Not much today. But we learned something. Again!'),
