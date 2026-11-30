@@ -49,6 +49,7 @@ import { SESSION_UI } from '../game/treeText';
 import { MOMENT_MIN_RUN_SECONDS, MOTES_FROM_SESSION, SAVE_STREAK_HITS, SESSION_SIM_PACE, SESSION_TOAST_MAX_MS, SIM_STEPS_PER_SEC, SWEEP_REHIT_S } from '../game/cycleBalance';
 import { safeSowSpot } from './sowHint';
 import { SowButton, SOW_UI, type SowRequest } from './sowButton';
+import { sowBeside, sowSideLayout } from './sowSide';
 import { createStreakChip, type StreakChip } from './session/hud';
 import { deathLabel, dissolvedLabel, learnedLabel, refundLabel, shapelessLabel } from './deathLabel';
 import { earningNow } from './moments/status';
@@ -496,6 +497,8 @@ class BiolumaUI implements UI {
   private gestured = false;
   private lastOffline = { at: 0, seconds: -1 };
   private wide = false;
+  /** A phone on its side: the Sembrar row has a column beside the dish (Gremlin 2 #1, sowSide.ts). */
+  private sowSide = false;
   private splash: Splash | null = null;
   private pendingOffline: { seconds: number; essence: number } | null = null;
   private lbBtn!: HTMLButtonElement;
@@ -2139,7 +2142,10 @@ class BiolumaUI implements UI {
     }
     if (!this.hintSpot) {
       el.classList.remove('at');
-      el.style.left = el.style.top = '';
+      // Over the dish's home centre: a phone on its side moves it left of the panel's middle (Gremlin 2 #1).
+      const off = this.camera.homeOffsetX;
+      el.style.left = off ? `${Math.round(this.camera.viewW / 2 + off)}px` : '';
+      el.style.top = '';
       return;
     }
     el.classList.add('at');
@@ -3063,6 +3069,20 @@ class BiolumaUI implements UI {
     let dprMq: MediaQueryList | null = null;
     const applyDish = () => {
       const r = this.dish.getBoundingClientRect();
+      // Gremlin 2 #1: a phone on its side keeps a column at the dish's right for the Sembrar row (sowSide.ts, ui.css
+      // .sow-side): the dish takes the panel's whole height and the camera's home view moves it left of the column.
+      const view = this.el.getBoundingClientRect();
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const lay = sowBeside(view.width, view.height) ? sowSideLayout(r.width, r.height, rem) : null;
+      if (!!lay !== this.sowSide) {
+        this.sowSide = !!lay;
+        toggle(this.el, 'sow-side', this.sowSide);
+      }
+      if (lay) {
+        setStyle(this.el, '--bl-sow-left', `${lay.rowLeft}px`);
+        setStyle(this.el, '--bl-sow-w', `${lay.rowW}px`);
+      }
+      this.camera.homeOffsetX = lay ? lay.offsetX : 0;
       const w = r.width;
       // QA-4 N14: on a wide screen the canvases end above the Sembrar band (CSS --bl-sow-band), so the round dish
       // fits above the button instead of running under it. Same top-left as the dish: its coordinates hold.

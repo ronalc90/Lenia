@@ -401,11 +401,13 @@
   display: block;
 }
 /* QA-4 N14 (c3-025, c3-030): on a wide screen the dish filled the panel's height and ran under «Sembrar» and its
-   «Cabe 1 más»: the canvases (and the camera, ui.ts applyDish) stop above the button's band. */
-.bl.is-wide.sessions-cycle {
+   «Cabe 1 más»: the canvases (and the camera, ui.ts applyDish) stop above the button's band. Not on a phone on its
+   side (Gremlin 2 #1: a Ø≈137-px dish over a black band at 844×390): there the row has a column beside the dish
+   (.sow-side, sowSide.ts) and the dish takes the panel's whole height. */
+.bl.is-wide.sessions-cycle:not(.sow-side) {
   --bl-sow-band: 100px;
 }
-.bl.is-wide.sessions-cycle .bl-dish > canvas {
+.bl.is-wide.sessions-cycle:not(.sow-side) .bl-dish > canvas {
   bottom: auto;
   height: calc(100% - var(--bl-sow-band));
 }
@@ -5500,18 +5502,19 @@ button.chip {
 /* At 320 px the widest row («Llena (7 de 7)» and its (i), 229 px; 274 px with a 24-px system font) does not fit
    beside the eraser even slid left: the button tightens its padding and gaps, and its words may take a second line
    (the button grows upwards) rather than run under the eraser. The row's box is 284 px on a 320-px phone in the
-   light theme (under 290 px) and 324 px on a 360-px one with a 24-px system font (13.5 rem). */
+   light theme (under 290 px) and 324 px on a 360-px one with a 24-px system font (13.5 rem). A phone on its side
+   (.sow-side) keeps room for the widest row in its column: no need. */
 @container sow (max-width: 290px) or (max-width: 13.5rem) {
-  .sow-row {
+  .bl:not(.sow-side) .sow-row {
     gap: 6px;
   }
-  .sow-btn {
+  .bl:not(.sow-side) .sow-btn {
     gap: 6px;
     height: auto;
     min-height: 64px;
     padding: 0 12px 0 8px;
   }
-  .sow-btn .sow-sub {
+  .bl:not(.sow-side) .sow-btn .sow-sub {
     white-space: normal;
     text-wrap: balance;
   }
@@ -5525,6 +5528,18 @@ button.chip {
 }
 .bl.sow-on .copy-strip {
   bottom: 142px;
+}
+/* Gremlin 2 #1: on a phone on its side the row, the mode pill and «Copiar» sit in the column at the dish's right
+   (--bl-sow-left, --bl-sow-w from sowSide.ts; the camera moves the dish left of it); the grid's right side still keeps
+   the eraser's lane. */
+.bl.sow-side .sow-wrap {
+  left: var(--bl-sow-left, 10px);
+}
+.bl.sow-side .mode-pill,
+.bl.sow-side.sow-on .copy-btn {
+  left: calc(var(--bl-sow-left, 0px) + var(--bl-sow-w, 100%) / 2);
+  width: max-content;
+  max-width: var(--bl-sow-w, calc(100% - 140px));
 }
 /* Drag preview: soft green where a seed fits, hatched bodies; the ghost seed and where it will land. */
 .sow-layer {

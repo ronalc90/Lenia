@@ -55,12 +55,12 @@ describe('the Sembrar row keeps clear of the eraser (Gremlin 2 #4)', () => {
   });
 
   it('a row too wide for its dish tightens the button and lets its words take a second line, never run under the eraser', () => {
-    const narrow = rulesFor('.sow-btn').filter((r) => /^@container sow \(max-width: [\d.]+px\) or \(max-width: [\d.]+rem\)$/.test(r.at));
+    const narrow = rulesFor('.bl:not(.sow-side) .sow-btn').filter((r) => /^@container sow \(max-width: [\d.]+px\) or \(max-width: [\d.]+rem\)$/.test(r.at));
     expect(narrow.length, 'no @container sow (max-width: …px) or (max-width: …rem) rule for .sow-btn').toBeGreaterThan(0);
     const b = narrow.map((r) => r.body).join(';');
     expect(decl(b, 'min-height')).toBe('64px');
     expect(decl(b, 'height')).toBe('auto');
-    const sub = rulesFor('.sow-btn .sow-sub').filter((r) => r.at.startsWith('@container sow'));
+    const sub = rulesFor('.bl:not(.sow-side) .sow-btn .sow-sub').filter((r) => r.at.startsWith('@container sow'));
     expect(sub.map((r) => decl(r.body, 'white-space'))).toContain('normal');
     expect(decl(top('.sow-wrap'), 'container')).toBe('sow / inline-size');
   });

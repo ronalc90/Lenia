@@ -30,6 +30,13 @@ export class Camera implements CameraState {
    */
   static readonly DISH_TOP_SHARE = 0.18;
 
+  /**
+   * Where the dish's centre sits at the home view, CSS px right of the view's centre (negative: left); 0 = centred.
+   * Optional (added for Gremlin 2 #1): a phone on its side keeps a column at the right for the Sembrar row
+   * (ui/sowSide.ts), so the canvas stays the panel's size (the bench fills it) and the dish moves left of the column.
+   */
+  homeOffsetX = 0;
+
   constructor(
     public gridW: number,
     public gridH: number,
@@ -49,10 +56,11 @@ export class Camera implements CameraState {
 
   /**
    * Camera centre that shows the whole dish at zoom 1 (and the point zooms ease back to): the dish
-   * centre, moved so a tall panel's spare height sits mostly under the dish (DISH_TOP_SHARE).
+   * centre, moved so a tall panel's spare height sits mostly under the dish (DISH_TOP_SHARE), and
+   * sideways by homeOffsetX.
    */
   get homeX(): number {
-    return this.dishShape ? this.dishShape.cx : this.gridW / 2;
+    return this.dishShape ? this.dishShape.cx - this.homeOffsetX / this.scale : this.gridW / 2;
   }
 
   get homeY(): number {

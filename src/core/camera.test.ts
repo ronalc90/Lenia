@@ -94,4 +94,28 @@ describe('camera (grid ⇄ CSS pixels)', () => {
     cam.setView(400, 400);
     expect(cam.gridToScreen(116, 116).y).toBeCloseTo(200, 6);
   });
+
+  it('round dish with a home offset: the dish sits that far from the middle, zoom 1 comes back there (Gremlin 2 #1)', () => {
+    const cam = new Camera(232, 232, 800, 300);
+    cam.setDish({ cx: 116, cy: 116, radius: 48 });
+    expect(cam.gridToScreen(116, 116)).toEqual({ x: 400, y: 150 });
+    cam.homeOffsetX = -120;
+    cam.clamp();
+    const c = cam.gridToScreen(116, 116);
+    expect(c.x).toBeCloseTo(280, 6);
+    expect(c.y).toBeCloseTo(150, 6);
+    expect(cam.isOnDish(280, 150)).toBe(true);
+    expect(cam.screenToGrid(280, 150).x).toBeCloseTo(116, 6);
+    // Zoomed in and back out, panned at zoom 1, the dish grown: the home view keeps the offset in CSS px.
+    cam.zoomAt(2, 600, 100);
+    cam.zoomAt(0.25, 600, 100);
+    cam.panBy(300, 0);
+    expect(cam.gridToScreen(116, 116).x).toBeCloseTo(280, 6);
+    cam.setDish({ cx: 116, cy: 116, radius: 64 }, 64);
+    expect(cam.gridToScreen(116, 116).x).toBeCloseTo(280, 6);
+    // Back to 0: centred again.
+    cam.homeOffsetX = 0;
+    cam.clamp();
+    expect(cam.gridToScreen(116, 116).x).toBeCloseTo(400, 6);
+  });
 });
