@@ -18,6 +18,7 @@
     "e2e:release": "node tests/e2e/release-checks.mjs",
     "e2e:sim": "node tests/e2e/sim-check.mjs --quick",
     "e2e:audio": "node tests/e2e/audio-render.mjs",
+    "e2e:gremlin": "node tests/e2e/gremlin/run.mjs",
     "build:single": "SINGLE=1 vite build",
     "calibrate": "vite-node scripts/calibrate-detector.ts",
     "bot": "vite-node scripts/session-bot.ts",
