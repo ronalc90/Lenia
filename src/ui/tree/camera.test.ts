@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TREE_LAYOUT, TREE_NODES, treeStates, type TreeCtx } from '../../game/tree';
-import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nameShift, NAME_EDGE, nodeRect, openingCam, revealCam, sheetShownAfterBuy, TILE_HALF, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
+import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nameShift, NAME_EDGE, nodeRect, openingCam, revealCam, scrollKeepingBuy, sheetShownAfterBuy, TILE_HALF, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
 
 /** A 390 × 844 phone: the top bar and VELA take 150 px, the "Puedes comprar" strip 96 px. */
 const PHONE: Area = { left: 0, top: 150, right: 390, bottom: 844 - 96 };
@@ -208,6 +208,48 @@ describe('one tap-burst on «Comprar» buys one level (Gremlin v0.028 #3)', () =
 
   it('on a phone «Comprar» is away while the sheet peeks: a tap during the peek never buys', () => {
     expect(buyPressAllowed(bought + 600, sheetShownAfterBuy(bought, 900), -Infinity)).toBe(false);
+  });
+});
+
+// Gremlin 2 #8 (T-comprar-boton-salta.png, e16-before.png): on an iPhone 13 the sheet of «Más tiempo» is as tall as it
+// may be; right after the first purchase «Gris es ahora…» became «¡Es tuya para siempre! La notarás en la próxima
+// sesión.», two lines in a box, and «Comprar» jumped from y = 538 to 572: a quick second tap landed on that line.
+describe('«Comprar» stays under the finger after a purchase (Gremlin 2 #8)', () => {
+  it('a full sheet whose button was pushed 34 px down scrolls 34 px: the button is back where the finger is', () => {
+    expect(scrollKeepingBuy(0, 120, 86, 400)).toBe(34);
+    expect(scrollKeepingBuy(10, 120, 86, 400)).toBe(44);
+  });
+
+  it('a sheet that grew upward kept its button in place: no scroll', () => {
+    expect(scrollKeepingBuy(0, 120, 120, 0)).toBe(0);
+    expect(scrollKeepingBuy(25, 120, 120, 300)).toBe(25);
+  });
+
+  it('a button that moved up (a line got shorter) scrolls back, never past the top or the end', () => {
+    expect(scrollKeepingBuy(40, 100, 118, 400)).toBe(22);
+    expect(scrollKeepingBuy(5, 100, 118, 400)).toBe(0);
+    expect(scrollKeepingBuy(0, 120, 60, 30)).toBe(30);
+  });
+});
+
+// The first-purchase line: both texts share one grid cell, the one not shown kept invisible, so the slot is as tall as
+// the taller one in any language, width and font size and the swap moves nothing (tree.css, treeView renderSheet).
+const fsMod = (await import('node:' + 'fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string };
+const treeCss = fsMod.readFileSync(new URL('./tree.css', import.meta.url).pathname, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+describe('the first-purchase line has its room before the purchase (Gremlin 2 #8)', () => {
+  const css = treeCss;
+  const rule = (sel: string): string => {
+    const i = css.indexOf(sel + ' {');
+    return i < 0 ? '' : css.slice(i, css.indexOf('}', i));
+  };
+
+  it('«Gris es ahora…» and «¡Es tuya para siempre!…» are stacked in the same cell of one slot', () => {
+    expect(rule('.rt-bahint-slot')).toMatch(/display:\s*grid/);
+    expect(rule('.rt-bahint-slot > .rt-bahint')).toMatch(/grid-area:\s*1\s*\/\s*1/);
+  });
+
+  it('the line not shown keeps its room but is invisible', () => {
+    expect(css).toMatch(/\.rt-bahint-slot:not\(\.bought\) > \.got,\s*\.rt-bahint-slot\.bought > \.rt-bahint:not\(\.got\)\s*\{\s*visibility:\s*hidden;/);
   });
 });
 

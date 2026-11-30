@@ -239,3 +239,14 @@ export function buyPressAllowed(pressAt: number, sheetShownAt: number, camMovedA
 export function sheetShownAfterBuy(boughtAt: number, peekMs: number): number {
   return boughtAt + Math.max(0, peekMs);
 }
+
+/**
+ * The sheet's scroll after a purchase re-renders it, so that «Comprar» stays under the finger (Gremlin 2 #8: a line above
+ * it grew to two lines and pushed it 34 px down; a quick second tap landed on that line). The sheet hangs from the
+ * screen's bottom: `before` and `after` are the button's top measured up from the sheet's bottom edge. A sheet that grew
+ * upward kept its button in place (no scroll); one already as tall as it may be scrolls by what the button moved, as far
+ * as it can (0…`maxScroll`).
+ */
+export function scrollKeepingBuy(scrollTop: number, before: number, after: number, maxScroll: number): number {
+  return Math.max(0, Math.min(maxScroll, scrollTop + (before - after)));
+}

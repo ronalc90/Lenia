@@ -1297,6 +1297,18 @@
   font: 700 var(--bl-fs-small)/1.3 var(--bl-font-ui);
   color: var(--bl-good);
 }
+/* Both lines share one cell (Gremlin 2 #8): the slot is as tall as the taller one in this language, width and font size,
+   so the purchase that swaps them never moves «Comprar» under the finger. The one not shown keeps its room, invisible. */
+.rt-bahint-slot {
+  display: grid;
+}
+.rt-bahint-slot > .rt-bahint {
+  grid-area: 1 / 1;
+}
+.rt-bahint-slot:not(.bought) > .got,
+.rt-bahint-slot.bought > .rt-bahint:not(.got) {
+  visibility: hidden;
+}
 /* Right after the first purchase: "¡Es tuya para siempre!" (CLARIDAD J-120), a small celebration. */
 .rt-bahint.got {
   padding: 8px 12px;

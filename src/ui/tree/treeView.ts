@@ -55,7 +55,7 @@ import { mountPortrait } from '../portrait';
 import { ROUTE_ICON } from '../art/icons';
 import { DURATION, EASING, pop, staggerIn } from '../art/motion';
 import { nightSheetTitle, nodeWhy, sheetCounters, WHY_UI } from './why';
-import { D, FAR_Z, NODE_EXTENT, PHONE_Z_MIN, TILE_HALF, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, nameShift, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
+import { D, FAR_Z, NODE_EXTENT, PHONE_Z_MIN, TILE_HALF, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, nameShift, openingCam, revealCam, scrollKeepingBuy, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
 import { treeIcon } from './icons';
 import { screenChanged } from '../pressGuard';
 import { DISH_DIAMETERS } from '../../core/dish';
@@ -939,6 +939,17 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     )}</b></div><div class="track"><div class="fill" style="transform:scaleX(${k.toFixed(3)})"></div></div>${why ? `<div class="why">${esc(why)}</div>` : ''}</div>`;
   }
 
+  /**
+   * «Gris es ahora. Verde es lo que tendrás.» before the first purchase, «¡Es tuya para siempre!…» after it: both lines
+   * sit in one slot as tall as the taller of the two (tree.css .rt-bahint-slot), the other one invisible, so the swap
+   * never moves «Comprar» in any language, width or font size (Gremlin 2 #8: it jumped 34 px under the finger).
+   */
+  function firstBuyHint(bought: boolean, l: Lang): string {
+    return `<div class="rt-bahint-slot${bought ? ' bought' : ''}"><p class="rt-bahint">${esc(tx(SESSION_UI.sheetHint, l))}</p><p class="rt-bahint got">${esc(
+      tx(SESSION_UI.sheetHintBought, l),
+    )}</p></div>`;
+  }
+
   /** "Ahora → Con un nivel más", both with numbers (owner rule: always more, always visible). */
   function beforeAfterBox(def: TreeNodeDef, st: NodeState, l: Lang): string {
     const ba = beforeAfter(data.levels, def.id);
@@ -1060,12 +1071,12 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       // What it does first (before → after, in words), then the button; the price's arithmetic and
       // the next levels' prices stay below it, behind "¿Por qué cuesta esto?" (CLARIDAD J-90).
       body += beforeAfterBox(def, st, l);
-      // Until the first purchase, the sheet says how to read it (CLARIDAD J-168).
+      // Until the first purchase, the sheet says how to read it (CLARIDAD J-168)…
       const firstBuy = Object.entries(data.levels).every(([id, n]) => id === 'lab' || !n);
-      if (firstBuy && !st.maxed) body += `<p class="rt-bahint">${esc(tx(SESSION_UI.sheetHint, l))}</p>`;
-      // …and right after it, that it is forever (CLARIDAD J-120; it was a Momento card that waited for
-      // the next session to start and then told it again).
-      else if (firstBought === selected) body += `<p class="rt-bahint got">${esc(tx(SESSION_UI.sheetHintBought, l))}</p>`;
+      if (firstBuy && !st.maxed) body += firstBuyHint(false, l);
+      // …and right after it, in the same place, that it is forever (CLARIDAD J-120; it was a Momento card that waited
+      // for the next session to start and then told it again).
+      else if (firstBought === selected) body += firstBuyHint(true, l);
       body += `<p class="rt-desc">${esc(tx(nodeText(def.id).desc, l))}</p>`;
       body += worldBox(def, l);
       body += dishBox(def, l);
@@ -1234,6 +1245,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     }
     // Before onBuy: the host's nodeBought handler calls update() with the new levels synchronously.
     const wasFirst = id !== 'lab' && Object.entries(data.levels).every(([k, n]) => k === 'lab' || !n);
+    const buyAt = buyFromBottom();
     const res = opts.onBuy(id);
     if (!res || !res.ok) {
       sound('deny');
@@ -1299,6 +1311,16 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     }
     void prev;
     renderSheet(true);
+    // The re-rendered sheet may have lines of another length above «Comprar» (the first-purchase line, «Te falta 1
+    // Dato — una sesión más» wrapping at 320 px): a sheet at its tallest scrolls so the button stays under the finger.
+    const buyNow = buyFromBottom();
+    if (buyAt !== null && buyNow !== null) sheet.scrollTop = scrollKeepingBuy(sheet.scrollTop, buyAt, buyNow, sheet.scrollHeight - sheet.clientHeight);
+  }
+
+  /** Where the sheet's «Comprar» starts, measured up from the sheet's bottom edge (the sheet's own transform cancels). */
+  function buyFromBottom(): number | null {
+    const b = sheet.querySelector('.rt-buy');
+    return b ? sheet.getBoundingClientRect().bottom - b.getBoundingClientRect().top : null;
   }
 
   /**
