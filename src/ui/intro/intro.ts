@@ -291,13 +291,13 @@ export function createIntro(root: HTMLElement, opts: IntroOptions): Intro {
   });
   art.addEventListener('click', () => api.next());
   // Gremlin v0.028 #1: the title screen opens the intro on the pointerdown of its tap, and that tap's click then
-  // landed on the picture (landscape) and turned page 1 at once. Only clicks pressed on the intro itself act.
-  const own = new OwnPress();
+  // landed on the picture (landscape) and turned page 1 at once. That one carried-over click is refused (ownPress.ts).
+  const own = new OwnPress(performance.now());
   overlay.addEventListener('pointerdown', () => own.press(), true);
   overlay.addEventListener(
     'click',
     (e) => {
-      if (own.click(e.detail === 0)) return;
+      if (own.click(e.detail === 0, performance.now())) return;
       e.stopPropagation();
       e.preventDefault();
     },
