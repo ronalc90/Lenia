@@ -309,7 +309,7 @@ describe('nights (the centre)', () => {
     const both = nightNotYetText(ctx({}, 0, gate.sessions - 1, 0))!.es;
     expect(both).toMatch(/1 sesión más/);
     expect(both).toMatch(/1 especie/);
-    expect(both).toContain(`${gate.sessions + C.NIGHT_GATE_FALLBACK - (gate.sessions - 1)} sesiones`);
+    expect(both).toContain(`${gate.sessions + C.NIGHT_GATE_FALLBACK - (gate.sessions - 1)} sesiones más`);
     // The species is there: only the session is missing.
     expect(nightNotYetText(ctx({}, 0, gate.sessions - 1, gate.species))!.es).toBe('Aún no: falta 1 sesión');
     // The sessions are there: only the species (or the fallback).
@@ -318,6 +318,24 @@ describe('nights (the centre)', () => {
     expect(sp).not.toMatch(/falta 1 sesión/);
     // Ready: no «Aún no».
     expect(nightNotYetText(ctx({}, 0, gate.sessions, gate.species))).toBeNull();
+  });
+
+  // Gremlin v0.028 #5: «Aún no: falta 1 especie (o juega 1 sesiones)»; after one session «(o juega 7 sesiones)» did not
+  // say they were 7 more.
+  it('the night fallback says «1 sesión más» in the singular and counts the sessions still to play', () => {
+    const gate = C.NIGHT_GATES[0];
+    const fallback = gate.sessions + C.NIGHT_GATE_FALLBACK;
+    const last = nightNotYetText(ctx({}, 0, fallback - 1, 0))!;
+    expect(last.es).toBe('Aún no: falta 1 especie (o juega 1 sesión más)');
+    expect(last.en).toBe('Not yet: 1 species to go (or play 1 more session)');
+    const early = nightNotYetText(ctx({}, 0, 1, 0))!;
+    expect(early.es).toContain(`(o juega ${fallback - 1} sesiones más)`);
+    expect(early.en).toContain(`(or play ${fallback - 1} more sessions)`);
+    for (let played = 0; played < fallback; played++) {
+      const x = nightNotYetText(ctx({}, 0, played, 0))!;
+      expect(x.es, `${played} played`).not.toMatch(/\b1 sesiones\b|\b1 especies\b/);
+      expect(x.en, `${played} played`).not.toMatch(/\b1 sessions\b|\bplay \d+ sessions\b/);
+    }
   });
 
   it('opens ring 3 on night 2, ring 4 on night 3 and ring 5 on night 4', () => {

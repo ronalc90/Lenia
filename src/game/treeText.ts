@@ -259,7 +259,10 @@ export const TREE_UI = {
   nightNotYetGate: (sessions: number, species: number, orSessions: number) => {
     const sp = species === 1 ? t('1 especie', '1 species') : t(`${species} especies`, `${species} species`);
     const ses = sessions === 1 ? t('1 sesión más', '1 more session') : t(`${sessions} sesiones más`, `${sessions} more sessions`);
-    const or = t(`(o juega ${orSessions} sesiones)`, `(or play ${orSessions} sessions)`);
+    // Gremlin v0.028 #5: «(o juega 1 sesiones)», and «(o juega 7 sesiones)» after one played did not say they are 7
+    // more: the fallback is counted from now, like the sessions above.
+    const or =
+      orSessions === 1 ? t('(o juega 1 sesión más)', '(or play 1 more session)') : t(`(o juega ${orSessions} sesiones más)`, `(or play ${orSessions} more sessions)`);
     return sessions > 0
       ? t(`Aún no: ${ses.es} y ${sp.es} ${or.es}`, `Not yet: ${ses.en} and ${sp.en} ${or.en}`)
       : t(`Aún no: ${species === 1 ? 'falta' : 'faltan'} ${sp.es} ${or.es}`, `Not yet: ${sp.en} to go ${or.en}`);
