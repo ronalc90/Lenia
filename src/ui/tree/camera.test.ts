@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TREE_LAYOUT, TREE_NODES, treeStates, type TreeCtx } from '../../game/tree';
-import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nodeRect, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
+import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nameShift, NAME_EDGE, nodeRect, openingCam, revealCam, sheetShownAfterBuy, TILE_HALF, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
 
 /** A 390 × 844 phone: the top bar and VELA take 150 px, the "Puedes comprar" strip 96 px. */
 const PHONE: Area = { left: 0, top: 150, right: 390, bottom: 844 - 96 };
@@ -208,5 +208,53 @@ describe('one tap-burst on «Comprar» buys one level (Gremlin v0.028 #3)', () =
 
   it('on a phone «Comprar» is away while the sheet peeks: a tap during the peek never buys', () => {
     expect(buyPressAllowed(bought + 600, sheetShownAfterBuy(bought, 900), -Infinity)).toBe(false);
+  });
+});
+
+// Gremlin v0.028 #9 (T09-arbol.png, e15-tree.png): the first visit to the Tree on an iPhone 13 (390 × 664) after session 1
+// cut «Mundo 2 · Frío» at the left edge («undo 2 · Frío»), ran «Placa más grande» off the right one, and sank
+// «Cuaderno de campo», «Cultivo» and «Pipeta» under the hint and the «Puedes comprar» strip.
+describe('the first visit to the Tree shows its whole first ring, every name on screen (Gremlin v0.028 #9)', () => {
+  const W = 390;
+  // Under the two rows of the bar (they end at 112 px, + 10), above the «Puedes comprar» strip whose head is the first
+  // visit's one-line hint (92 px, + 24): the hint no longer floats above the strip.
+  const FIRST: Area = { left: 0, top: 112 + 10, right: W, bottom: 664 - 92 - 24 };
+  const first = treeStates({ levels: { lab: 1 }, datos: 5, sessions: 1, species: 1 });
+  const shown = [...first.values()].filter((st) => st.status !== 'hidden' && st.status !== 'mystery').map((st) => st.id);
+
+  it('Gremlin #9: every tile is on screen above the hint and every name, slid in from the edge, is whole', () => {
+    expect(shown.length).toBeGreaterThanOrEqual(8);
+    const cam = openingCam(first, FIRST, PHONE_Z_MIN);
+    expect(cam.z).toBeGreaterThanOrEqual(PHONE_Z_MIN);
+    for (const id of shown) {
+      const p = world(id);
+      const r = nodeRect(p, cam);
+      const cx = cam.x + p.x * cam.z;
+      // The tile across, the tile and its name and price down: inside the free area.
+      expect(cx - TILE_HALF * cam.z, id).toBeGreaterThanOrEqual(FIRST.left);
+      expect(cx + TILE_HALF * cam.z, id).toBeLessThanOrEqual(FIRST.right);
+      expect(r.t, id).toBeGreaterThanOrEqual(FIRST.top);
+      expect(r.b, id).toBeLessThanOrEqual(FIRST.bottom);
+      // The 104-px name, where it ends up.
+      const half = NODE_EXTENT.half * cam.z;
+      const dx = nameShift(cx, half, 0, W, TILE_HALF * cam.z);
+      expect(cx + dx - half, id).toBeGreaterThanOrEqual(0);
+      expect(cx + dx + half, id).toBeLessThanOrEqual(W);
+    }
+  });
+
+  it('a name near the edge slides just enough to be whole; one in the middle or off screen stays', () => {
+    expect(nameShift(29, 36, 0, W)).toBeCloseTo(36 - 29 + NAME_EDGE, 6);
+    expect(nameShift(W - 29, 36, 0, W)).toBeCloseTo(-(36 - 29 + NAME_EDGE), 6);
+    expect(nameShift(195, 36, 0, W)).toBe(0);
+    // A tile cut by the edge still brings its whole name in; a tile out of sight keeps its name with it.
+    expect(nameShift(-5, 36, 0, W, 22)).toBeCloseTo(36 + 5 + NAME_EDGE, 6);
+    expect(nameShift(-40, 36, 0, W, 22)).toBe(0);
+    expect(nameShift(W + 30, 36, 0, W, 22)).toBe(0);
+  });
+
+  it('a laptop keeps its frame: every buyable node and its whole name inside (unchanged)', () => {
+    const cam = openingCam(first, LAPTOP);
+    for (const id of buyableIds(first)) expect(inside(nodeRect(world(id), cam), LAPTOP), id).toBe(true);
   });
 });

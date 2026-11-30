@@ -465,7 +465,8 @@
   position: absolute;
   left: 50%;
   top: calc(100% + 8px);
-  transform: translateX(-50%);
+  /* --lx: the name slides in from the screen's edge, whole (treeView placeNames, Gremlin v0.028 #9). */
+  transform: translateX(calc(-50% + var(--lx, 0px)));
   width: 104px;
   text-align: center;
   pointer-events: none;
@@ -1737,12 +1738,20 @@
   opacity: 0;
   pointer-events: none;
 }
-/* The first visit's line sits above the strip. */
+/* The first visit's line is the strip's head (treeView renderStrip): one message at the bottom, and the whole first
+   ring fits above it (Gremlin v0.028 #9: the hint stacked on the strip covered «Cuaderno de campo», «Cultivo» and
+   «Pipeta»). The floating hint says it only when there is no strip. */
 .rt-hint[hidden] {
   display: none;
 }
-.rt.rt-first .rt-hint {
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 104px);
+.rt-strip.first .rt-strip-h {
+  font: 700 var(--bl-fs-caption)/1.2 var(--bl-font-ui);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--bl-text);
+}
+.rt-strip.first {
+  border-color: var(--bl-accent);
 }
 @media (min-width: 900px) {
   .rt-strip {

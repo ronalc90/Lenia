@@ -28,6 +28,10 @@ export const FAR_Z = 0.55;
 export const READABLE_Z = FAR_Z + 0.04;
 /** A node's extent in world px around its centre: the 64-px tile and its ring, then its 104-px name and price. */
 export const NODE_EXTENT = { above: 40, below: 84, half: 52 } as const;
+/** Half the tile's width in world px (the 64-px tile, without the name that is wider than it). */
+export const TILE_HALF = 32;
+/** Air between a node's name and the screen's edge when the name slides in (px). */
+export const NAME_EDGE = 4;
 /** How far inside the free area a node that had to move ends up. */
 export const REVEAL_MARGIN = 16;
 /** Taps are ignored this long after the camera moved (docs/CLARIDAD2.md §2.10). */
@@ -62,6 +66,26 @@ export function nodeRect(p: { x: number; y: number }, cam: Cam): Rect {
 }
 
 const within = (r: Rect, a: Area): boolean => r.l >= a.left && r.r <= a.right && r.t >= a.top && r.b <= a.bottom;
+
+/** The node's box with only its tile across (its name slides inside the screen: nameShift), its name below. */
+function tileRect(p: { x: number; y: number }, cam: Cam): Rect {
+  const r = nodeRect(p, cam);
+  const cx = cam.x + p.x * cam.z;
+  return { ...r, l: cx - TILE_HALF * cam.z, r: cx + TILE_HALF * cam.z };
+}
+
+/**
+ * How far (screen px) a node's name slides sideways so all of it stays on screen (Gremlin v0.028 #9: «Mundo 2 · Frío»
+ * read «undo 2 · Frío» at the left edge, «Placa más grande» ran off the right one). `cx`: the node's centre on screen,
+ * `half`: half the name's width on screen, [left, right]: the screen, `tile`: half the tile's width on screen. Only a
+ * node whose tile shows moves its name (one off screen keeps it with it); a name wider than the screen stays centred.
+ */
+export function nameShift(cx: number, half: number, left: number, right: number, tile = 0, edge = NAME_EDGE): number {
+  if (cx + tile <= left || cx - tile >= right || 2 * (half + edge) > right - left) return 0;
+  if (cx - half < left + edge) return left + edge - (cx - half);
+  if (cx + half > right - edge) return right - edge - (cx + half);
+  return 0;
+}
 
 /** One axis: the shift that brings [lo, hi] inside [min, max] with `m` px to spare, 0 when it already fits. */
 function shift1(lo: number, hi: number, min: number, max: number, m: number): number {
@@ -127,6 +151,10 @@ export function openingCam(states: ReadonlyMap<string, NodeState>, area: Area, z
   if (buy.every((id) => within(nodeRect(worldOf(id), some), area))) return some;
   const wide = frameCam(buy.length ? buy : ['lab'], area, zFloor);
   if (zFloor <= Z_MIN || buy.every((id) => within(nodeRect(worldOf(id), wide), area))) return wide;
+  // A phone whose floor zoom still shows every buyable tile of the whole tree, only their names a few px too wide (the
+  // first ring at 390 px): all of it, the names slide in from the edges (nameShift). Gremlin v0.028 #9: framing the
+  // cheapest node instead cut «Mundo 2 · Frío» and «Placa más grande» and sank the lower nodes under the hint.
+  if (buy.every((id) => within(tileRect(worldOf(id), all), area))) return all;
   // A phone (QA-4 N18): the zoom stays readable, so frame the cheapest node to buy, with the centre when it fits.
   const cheapest = buy.filter((id) => id !== 'lab').sort((a, b) => (states.get(a)?.cost ?? 0) - (states.get(b)?.cost ?? 0))[0] ?? 'lab';
   // At the floor zoom: as much of the tree around them as a phone shows (one finger pans to the rest).

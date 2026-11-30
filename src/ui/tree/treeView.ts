@@ -55,7 +55,7 @@ import { mountPortrait } from '../portrait';
 import { ROUTE_ICON } from '../art/icons';
 import { DURATION, EASING, pop, staggerIn } from '../art/motion';
 import { nightSheetTitle, nodeWhy, sheetCounters, WHY_UI } from './why';
-import { D, FAR_Z, PHONE_Z_MIN, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
+import { D, FAR_Z, NODE_EXTENT, PHONE_Z_MIN, TILE_HALF, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, nameShift, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
 import { treeIcon } from './icons';
 import { screenChanged } from '../pressGuard';
 import { DISH_DIAMETERS } from '../../core/dish';
@@ -119,6 +119,11 @@ const GATE_LABEL_ANGLE = ((-90 + 5.5 * (360 / 7)) * Math.PI) / 180;
 const GATES = TREE_GATES;
 /** A purchase on a phone: the sheet sinks to its peek and comes back this long after (B-9: the burst is seen). */
 const PEEK_MS = DURATION.celebrate + 200;
+/**
+ * The first visit's line as the strip's head, on one line (Gremlin v0.028 #9: the hint «¡Toca el cuadro que brilla! Lo
+ * puedes comprar.» stacked on the strip covered three nodes of the first ring; in two lines the ring no longer fits).
+ */
+const FIRST_HEAD: Text = { es: '¡Toca el cuadro que brilla!', en: 'Tap the glowing square!' };
 
 const tx = (t: Text, l: Lang): string => t[l];
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -131,8 +136,11 @@ interface NodeEl {
   badge: HTMLElement;
   moon: HTMLElement;
   lock: HTMLElement;
+  label: HTMLElement;
   name: HTMLElement;
   cost: HTMLElement;
+  /** How far its name slid in from the screen's edge (world px, placeNames). */
+  lx: number;
   status?: NodeState['status'];
   key?: string;
 }
@@ -182,6 +190,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
   const stripH = strip.querySelector('.rt-strip-h') as HTMLElement;
   const stripRow = strip.querySelector('.rt-strip-row') as HTMLElement;
   const sheet = el.querySelector('.rt-sheet') as HTMLElement;
+  const tools = el.querySelector('.rt-tools') as HTMLElement;
   const fx = el.querySelector('.rt-fx') as HTMLElement;
   // Shared price components (Momentos): one tap on a price explains it; a chip says what it cost.
   const ticker = new PriceTicker();
@@ -277,8 +286,10 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       badge: b.querySelector('.rt-badge') as HTMLElement,
       moon: b.querySelector('.rt-moonb') as HTMLElement,
       lock: b.querySelector('.rt-lockb') as HTMLElement,
+      label: b.querySelector('.rt-label') as HTMLElement,
       name: b.querySelector('.rt-name') as HTMLElement,
       cost: b.querySelector('.rt-cost') as HTMLElement,
+      lx: 0,
     });
   }
 
@@ -327,6 +338,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       if (key !== lastCamKey) lastCamMove = performance.now();
       lastCamKey = key;
       placeGateLabels();
+      placeNames();
     }
     world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`;
     el.classList.toggle('far', cam.z < FAR_Z);
@@ -362,6 +374,33 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
         ge.label.style.left = `${Math.cos(a) * ge.g.r * D}px`;
         ge.label.style.top = `${Math.sin(a) * ge.g.r * D}px`;
       }
+    }
+  }
+  /**
+   * A node at the screen's edge slides its name in so all of it shows (./camera nameShift; Gremlin v0.028 #9: «undo 2 ·
+   * Frío»). Names are not counter-scaled: a shift on screen is that shift over the zoom inside the world.
+   */
+  function placeNames(): void {
+    if (!open) return;
+    const w = vp.clientWidth || window.innerWidth;
+    const vr = vp.getBoundingClientRect();
+    const tr = tools.getBoundingClientRect();
+    const half = NODE_EXTENT.half * cam.z;
+    for (const n of nodes.values()) {
+      const p = TREE_LAYOUT.get(n.def.id)!;
+      // Where the name sits on screen, and the zoom tools' column beside it, if any (no name runs under «+»).
+      const top = cam.y + p.y * D * cam.z + (NODE_EXTENT.above - 8) * cam.z;
+      const bottom = cam.y + p.y * D * cam.z + NODE_EXTENT.below * cam.z;
+      const beside = tr.height > 0 && top < tr.bottom - vr.top && bottom > tr.top - vr.top;
+      const toolsRight = beside && tr.left + tr.width / 2 > vr.left + w / 2;
+      const left = beside && !toolsRight ? tr.right - vr.left : 0;
+      const right = toolsRight ? tr.left - vr.left : w;
+      const tile = (n.def.big ? 46 : TILE_HALF) * cam.z;
+      const lx = n.el.hidden ? 0 : Math.round(nameShift(cam.x + p.x * D * cam.z, half, left, right, tile) / cam.z);
+      if (lx === n.lx) continue;
+      n.lx = lx;
+      if (lx) n.label.style.setProperty('--lx', `${lx}px`);
+      else n.label.style.removeProperty('--lx');
     }
   }
   function clampCam(): void {
@@ -415,11 +454,17 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
    */
   function freeArea(withSheet = true): Area {
     const { w, h } = vpSize();
-    const bar = topBar.getBoundingClientRect();
+    // The bar's rows (Datos, the button, the title), not its 10-px bottom padding: on a 664-px phone those px are what
+    // the whole first ring lacked above the strip (Gremlin v0.028 #9).
+    let barBottom = 0;
+    for (const row of topBar.children) {
+      const r = row.getBoundingClientRect();
+      if (r.height > 0) barBottom = Math.max(barBottom, r.bottom);
+    }
     const vpTop = vp.getBoundingClientRect().top;
     // VELA docked at the top of the Tree (QA4 F-01) is part of the bar: no node under her bubble (./camera freeTop).
     const dock = (document.querySelector('.sty.sty-docked .sty-box:not([hidden])') ?? document.querySelector('.sty.sty-docked .sty-task:not([hidden])'))?.getBoundingClientRect();
-    const top = freeTop(bar.height > 0 ? bar.bottom - vpTop : 0, dock && dock.height > 0 ? { top: dock.top - vpTop, bottom: dock.bottom - vpTop } : null, h);
+    const top = freeTop(barBottom > 0 ? barBottom - vpTop : 0, dock && dock.height > 0 ? { top: dock.top - vpTop, bottom: dock.bottom - vpTop } : null, h);
     // Room for the strip and the first visit's hint at the bottom: no node under them.
     const low = Math.max(strip.offsetHeight, hint.offsetHeight + (strip.offsetHeight ? strip.offsetHeight + 8 : 0));
     let bottom = low > 0 ? low + 24 : 18;
@@ -728,7 +773,10 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
   function renderStrip(): void {
     const l = lang();
     const buy = [...states.values()].filter((st) => st.affordable && st.status !== 'hidden' && st.id !== 'lab').sort((a, b) => a.cost - b.cost);
-    const key = `${l}|${buy.map((b) => `${b.id}:${b.cost}`).join(',')}|${selected ?? ''}|${data.datos}`;
+    // The first visit's line is the strip's own head until the first purchase: one message at the bottom, not the hint
+    // stacked on the strip (Gremlin v0.028 #9: together they covered «Cuaderno de campo», «Cultivo» and «Pipeta»).
+    const guide = guideNode() !== null && buy.length > 0;
+    const key = `${l}|${buy.map((b) => `${b.id}:${b.cost}`).join(',')}|${selected ?? ''}|${data.datos}|${guide}`;
     if (key === stripKey) return;
     stripKey = key;
     stripRow.innerHTML = buy
@@ -739,7 +787,8 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       })
       .join('');
     stripRow.hidden = !buy.length;
-    if (buy.length) stripH.textContent = tx(TREE_UI.canBuyStrip(buy.length), l);
+    if (guide) stripH.textContent = tx(FIRST_HEAD, l);
+    else if (buy.length) stripH.textContent = tx(TREE_UI.canBuyStrip(buy.length), l);
     else {
       // The cheapest node that only waits for Datos, and how many sessions away.
       let best: NodeState | null = null;
@@ -747,6 +796,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       stripH.textContent = best ? tx(TREE_UI.cheapestNow(nodeText(best.id).name, fmt(best.cost, l), sessionsToAfford(best.missingDatos, data.recentDatos) ?? 0), l) : '';
     }
     strip.classList.toggle('none', !buy.length);
+    strip.classList.toggle('first', guide);
     strip.hidden = !stripH.textContent;
     strip.setAttribute('aria-label', stripH.textContent ?? '');
   }
@@ -1296,10 +1346,10 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       handEl.remove();
       handEl = null;
     }
-    // The first visit's line (QA-CLARIDAD #10: the nodes are not green, they glow in their route's colour);
-    // after it the strip says what can be bought.
-    hint.textContent = id ? tx(TREE_UI.tapGlowing, lang()) : '';
-    hint.hidden = !id;
+    // The first visit's line (QA-CLARIDAD #10: the nodes are not green, they glow in their route's colour) is the
+    // strip's head now (renderStrip, Gremlin v0.028 #9); the floating hint only says it when there is no strip.
+    hint.textContent = id && strip.hidden ? tx(TREE_UI.tapGlowing, lang()) : '';
+    hint.hidden = !hint.textContent;
   }
 
   function recompute(): void {
@@ -1308,10 +1358,12 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     renderEdges();
     renderGates();
     renderTop();
-    renderGuide();
     renderStrip();
+    renderGuide();
     tweenDatos(data.datos);
     renderSheet();
+    // A node that appeared (or hid) at the screen's edge: its name slides in too.
+    placeNames();
   }
 
   // ───────────── public API ─────────────
@@ -1319,6 +1371,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     if (!open) return;
     clampCam();
     applyCam();
+    placeNames();
   };
   window.addEventListener('resize', onResize);
   // VELA docks at the top of the Tree or leaves: fit the tree to the room that is left.
