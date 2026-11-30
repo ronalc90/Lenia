@@ -43,6 +43,11 @@ export interface HoldScreen {
    * docked like the Tree's own lines. Absent = a tutorial step (it belongs to the dish).
    */
   beat?: boolean;
+  /**
+   * The player's pause card is up over the dish (Gremlin v0.029 #2: in the tutorial her box covered «En pausa / La
+   * placa y el reloj esperan» and only «Seguir» showed). The scene waits behind it, as behind a card.
+   */
+  paused?: boolean;
 }
 
 /**
@@ -53,7 +58,7 @@ export interface HoldScreen {
 export function storyHold(id: string | null, s: HoldScreen): StoryHold {
   const tree = !!id && TREE_SCENES.has(id);
   if (s.treeOpen) return tree || (!!id && !!s.beat) ? 'dock' : 'hide';
-  if (tree || s.cardOpen) return 'hide';
+  if (tree || s.cardOpen || s.paused) return 'hide';
   return null;
 }
 
@@ -100,6 +105,53 @@ export function boxTopClear(top: number, box: { x: number; w: number; h: number 
   for (const b of [...buttons].sort((p, q) => p.y - q.y)) if (across(b) && b.y < y + box.h + gap && b.y + b.h + gap > y) y = b.y + b.h + gap;
   for (const f of floors) if (f && across(f) && f.y > top && y + box.h + gap > f.y) y = Math.max(top, f.y - gap - box.h);
   return y;
+}
+
+/** The narrowest VELA's box gets between the dish's corner buttons (px): its width on a 320-px phone. */
+export const BOX_MIN_W = 300;
+
+/** Where VELA's box sits at the top: left edge `x`, top `y` and width `w` (px of the story layer). */
+export interface TopSpot {
+  x: number;
+  y: number;
+  w: number;
+}
+
+const overlap = (a: Box, b: Box) => a.w > 0 && a.h > 0 && b.w > 0 && b.h > 0 && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+/**
+ * Where VELA's box sits at the top: below the buttons it would cover (boxTopClear); or, when what lies below them
+ * keeps it from going there, narrower, between them, at the same height (Gremlin v0.029 #2: on a phone in landscape
+ * «Sembrar» sits right under «Pausa» and «Limpiar placa», and the box stayed across the dish on both, its «Saltar
+ * tutorial ›» on «Limpiar placa»). Only the side of a covered button gives way. `heightAt(w)` is the box's height at
+ * width `w` (a narrower box wraps more). A gap narrower than `minW` keeps the full-width box: too narrow to read.
+ */
+export function boxTopSpot(
+  top: number,
+  box: { x: number; w: number; h: number },
+  buttons: readonly Box[],
+  floors: readonly (Box | null)[],
+  heightAt: (w: number) => number,
+  gap = KEEP_CLEAR_GAP,
+  minW = BOX_MIN_W,
+): TopSpot {
+  const y = boxTopClear(top, box, buttons, floors, gap);
+  const covered = buttons.filter((b) => overlap(b, { x: box.x, y, w: box.w, h: box.h }));
+  const full = { x: box.x, y, w: box.w };
+  if (!covered.length) return full;
+  const mid = box.x + box.w / 2;
+  let left = box.x;
+  let right = box.x + box.w;
+  for (const b of covered) {
+    if (b.x + b.w / 2 < mid) left = Math.max(left, b.x + b.w + gap);
+    else right = Math.min(right, b.x - gap);
+  }
+  const w = right - left;
+  if (w < minW) return full;
+  const h = heightAt(w) || box.h;
+  const y2 = boxTopClear(top, { x: left, w, h }, buttons, floors, gap);
+  // A taller box may reach a button lower down: then nothing is gained.
+  return buttons.some((b) => overlap(b, { x: left, y: y2, w, h })) ? full : { x: left, y: y2, w };
 }
 
 /**

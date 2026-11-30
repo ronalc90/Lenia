@@ -256,6 +256,8 @@ export interface UI {
   openBestiary(open?: boolean): void;
   /** The Bestiary drawer is open (bubbles that hang from the top of the dish wait: they would cover its head). */
   readonly drawerOpen: boolean;
+  /** The pause card is up over the dish (the player paused a session): VELA waits behind it (Gremlin v0.029 #2). */
+  readonly pauseCardOpen: boolean;
   /**
    * Where a HUD counter sits (viewport CSS px), for things that fly to it (Esencia motes, docs/ARTE-PULIDO.md
    * A-5): the Esencia drop, the Datos preview, the session clock's dial; null when it is not on screen.
@@ -1126,6 +1128,10 @@ class BiolumaUI implements UI {
 
   get drawerOpen(): boolean {
     return this.bestiaryOpen;
+  }
+
+  get pauseCardOpen(): boolean {
+    return !this.pauseCard.hidden;
   }
 
   openBestiary(open = true): void {

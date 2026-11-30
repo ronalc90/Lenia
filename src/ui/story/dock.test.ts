@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxOnTop, boxTopClear, endsWithTree, KEEP_CLEAR_GAP, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
+import { BOX_MIN_W, boxOnTop, boxTopClear, boxTopSpot, endsWithTree, KEEP_CLEAR_GAP, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
 
 describe('VELA docks over a sheet without dimming it (owner bug B-10.2)', () => {
   it('docked: no dim, no scrim, no spotlight behind the sheet', () => {
@@ -158,5 +158,72 @@ describe('VELA\'s box at the top never covers the dish\'s corner buttons (Gremli
     expect(covers(y, creature)).toBe(false);
     // A target above the box's own place is not a floor (the box never goes above where it starts).
     expect(boxTopClear(64, box, [pause, clean], [{ x: 150, y: 10, w: 60, h: 40 }])).toBe(128);
+  });
+});
+
+// Gremlin v0.029 #2 (T-tutorial-vela-tapa-pausa-horizontal.png): on a phone in landscape (568 × 320) «Hola. Soy VELA…»
+// sat on «Pausa» and «Saltar tutorial ›» on «Limpiar placa»: «Sembrar» sits right under them, so the box could not go
+// below them and stayed across the whole dish. And with the game paused in the tutorial, her box covered the pause card
+// («En pausa / La placa y el reloj esperan»): only «Seguir» showed (844 × 390, and 320 × 568 with a big font).
+describe('VELA\'s box never covers the dish\'s corner buttons in landscape, nor the pause card (Gremlin v0.029 #2)', () => {
+  type R = { x: number; y: number; w: number; h: number };
+  const hits = (a: R, b: R) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  // 568 × 320 as measured: the box under the HUD at 64, the dish from 69 to 227, its corner buttons 10 px inside it.
+  const box = { x: 10, w: 548, h: 112 };
+  const pause = { x: 18, y: 79, w: 48, h: 48 };
+  const clean = { x: 502, y: 79, w: 48, h: 48 };
+  const sow = { x: 182, y: 153, w: 149, h: 64 };
+  const sameHeight = () => 112;
+
+  it('Gremlin #2: in landscape the box narrows between «Pausa» and «Limpiar placa» and covers neither', () => {
+    const s = boxTopSpot(64, box, [pause, clean], [sow], sameHeight);
+    expect(hits({ x: s.x, y: s.y, w: s.w, h: 112 }, pause)).toBe(false);
+    expect(hits({ x: s.x, y: s.y, w: s.w, h: 112 }, clean)).toBe(false);
+    // It keeps its place under the HUD (never lower onto Sembrar) and as much width as the buttons leave.
+    expect(s.y).toBe(64);
+    expect(s.x).toBe(pause.x + pause.w + KEEP_CLEAR_GAP);
+    expect(s.x + s.w).toBe(clean.x - KEEP_CLEAR_GAP);
+  });
+
+  it('a big font: the narrower, taller box (its height is measured at the new width) still clears the buttons', () => {
+    const big = { x: 10, w: 548, h: 126 };
+    const p = { ...pause, y: 104 };
+    const c = { ...clean, y: 104 };
+    const s = boxTopSpot(64, big, [p, c], [{ x: 165, y: 153, w: 182, h: 64 }], (w) => (w < 548 ? 154 : 126));
+    for (const b of [p, c]) expect(hits({ x: s.x, y: s.y, w: s.w, h: 154 }, b)).toBe(false);
+    expect(s.w).toBeGreaterThanOrEqual(BOX_MIN_W);
+  });
+
+  it('where it fits below the buttons (a phone upright) nothing changes: full width, below them', () => {
+    const upright = { x: 10, w: 370, h: 112 };
+    const p = { x: 18, y: 72, w: 48, h: 48 };
+    const c = { x: 324, y: 72, w: 48, h: 48 };
+    const low = { x: 94, y: 498, w: 147, h: 62 };
+    expect(boxTopSpot(64, upright, [p, c], [low], sameHeight)).toEqual({ x: 10, y: boxTopClear(64, upright, [p, c], [low]), w: 370 });
+    // A wide screen: the buttons are beside the box already.
+    const wide = { x: 142, w: 560, h: 128 };
+    expect(boxTopSpot(64, wide, [{ x: 22, y: 83, w: 48, h: 48 }, { x: 774, y: 83, w: 48, h: 48 }], [sow], () => 128)).toEqual({ x: 142, y: 64, w: 560 });
+  });
+
+  it('a gap between the buttons too narrow to read in keeps the full-width box (QA-4 N15 still wins over Sembrar)', () => {
+    const upright = { x: 10, w: 370, h: 112 };
+    const p = { x: 18, y: 72, w: 48, h: 48 };
+    const c = { x: 324, y: 72, w: 48, h: 48 };
+    const lowSow = { x: 94, y: 230, w: 147, h: 62 };
+    expect(boxTopSpot(64, upright, [p, c], [lowSow], sameHeight)).toEqual({ x: 10, y: boxTopClear(64, upright, [p, c], [lowSow]), w: 370 });
+  });
+
+  it('only the button it would cover narrows it: «Limpiar placa» hidden, the box keeps the right side', () => {
+    const s = boxTopSpot(64, box, [pause], [sow], sameHeight);
+    expect(s.x).toBe(pause.x + pause.w + KEEP_CLEAR_GAP);
+    expect(s.x + s.w).toBe(box.x + box.w);
+  });
+
+  it('Gremlin #2: with the player\'s pause card up, VELA waits behind it (one layer at a time, QA4 F-01)', () => {
+    expect(storyHold('t_intro', { treeOpen: false, cardOpen: false, paused: true })).toBe('hide');
+    expect(storyHold('t_born', { treeOpen: false, cardOpen: false, paused: true })).toBe('hide');
+    expect(storyHold('t_intro', { treeOpen: false, cardOpen: false, paused: false })).toBeNull();
+    // The Tree covers the dish and its pause card: its own scenes still dock there.
+    expect(storyHold('t_tree', { treeOpen: true, cardOpen: false, paused: true })).toBe('dock');
   });
 });

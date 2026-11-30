@@ -655,8 +655,11 @@ function boot(): void {
     // card (the scene waits); in the Tree only the scenes about the Tree, docked at the top.
     // A Tree scene never shows over the dish (QA-3 N6): ui/story/dock storyHold.
     // QA-4 N5: a story beat (not a tutorial step) docks in the Tree, where it plays from session 2.
-    hold: (id) => storyHold(id, { treeOpen: !!flowRef?.treeOpen, cardOpen: !!(flowRef?.cardOpen || flowRef?.busy) || welcomeOpen(), beat: storyBeat() }),
-    // Gremlin v0.028 #13: her box at the top starts below the dish's corner buttons (Pausa, Limpiar placa…).
+    // Gremlin v0.029 #2: the player's pause card is a card too (her box covered «En pausa…»).
+    hold: (id) =>
+      storyHold(id, { treeOpen: !!flowRef?.treeOpen, cardOpen: !!(flowRef?.cardOpen || flowRef?.busy) || welcomeOpen(), beat: storyBeat(), paused: ui.pauseCardOpen }),
+    // Gremlin v0.028 #13: her box at the top starts below the dish's corner buttons (Pausa, Limpiar placa…); v0.029 #2:
+    // in landscape, between them.
     keepClear: () => Array.from(document.querySelectorAll<HTMLElement>('.bl-dish-ui > .fab:is(.fab-pause, .fab-speed, .fab-clean, .fab-centre):not([hidden])'), (b) => b.getBoundingClientRect()),
     onSound: (kind) => {
       // Mute the blips while the Momentos bridge consumes a scene it already told.

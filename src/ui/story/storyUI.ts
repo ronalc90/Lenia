@@ -22,7 +22,7 @@ import { Cinematic } from './cinematic';
 import { HintLayer } from './hints';
 import { Portrait } from './portraits';
 import { Spotlight, type Rect } from './spotlight';
-import { boxOnTop, boxTopClear, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box } from './dock';
+import { boxOnTop, boxTopSpot, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box, type TopSpot } from './dock';
 import { visibleShare, VISIBLE_SHARE } from './occlusion';
 import { DURATION, EASING } from '../art/motion';
 import { S, tr } from './strings';
@@ -442,41 +442,64 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
   }
 
   /**
-   * Below the buttons her box would cover at the top (dock.ts boxTopClear, Gremlin v0.028 #13), in px of the layer;
-   * 0 = none in the way. Docked over a screen of its own (the Tree) the screen makes room for her instead.
+   * Her box's place at the top, clear of the buttons it would cover there (dock.ts boxTopSpot: below them, Gremlin
+   * v0.028 #13; or narrower, between them, in landscape, Gremlin v0.029 #2), in px of the layer, measured at the box's
+   * own CSS width; null = none in the way. Docked over a screen of its own (the Tree) the screen makes room for her.
    */
-  function clearTop(r0: DOMRect, target: { rect: Rect; id: TargetId } | null): number {
-    if (held === 'dock' || !opts.keepClear) return 0;
+  function clearSpot(r0: DOMRect, target: { rect: Rect; id: TargetId } | null): (TopSpot & { top: number; full: number }) | null {
+    if (held === 'dock' || !opts.keepClear) return null;
     const rects = opts.keepClear();
-    if (!rects.length) return 0;
+    if (!rects.length) return null;
     const bw = box.offsetWidth || Math.min(560, r0.width - 20);
+    const bh = box.offsetHeight || 112;
     const top = parseFloat(document.documentElement.style.getPropertyValue('--sty-top')) || 64;
     const buttons = rects.map((r) => ({ x: r.left - r0.left, y: r.top - r0.top, w: r.width, h: r.height }));
     // A small target the line points at stays in sight below her, like Sembrar (the dish itself is no floor).
     const small = target && target.id !== 'dish' && target.rect.w * target.rect.h <= r0.width * r0.height * 0.3 ? target.rect : null;
-    const y = boxTopClear(top, { x: (r0.width - bw) / 2, w: bw, h: box.offsetHeight || 112 }, buttons, [sowRect(r0), small]);
-    return y > top ? Math.round(y) : 0;
+    // A narrower box wraps more: its height is measured at that width (put back by applySide).
+    const heightAt = (w: number) => {
+      box.style.width = `${Math.floor(w)}px`;
+      return box.offsetHeight;
+    };
+    const s = boxTopSpot(top, { x: (r0.width - bw) / 2, w: bw, h: bh }, buttons, [sowRect(r0), small], heightAt);
+    return { ...s, top, full: bw };
   }
 
   /**
-   * The clearance is measured once per line, side and hold (`clearSet`): code review v0.029, re-read every frame the
-   * box dropped mid-line when «Centrar» or the speed button appeared (session-play's VELA-jump check).
+   * Her place at the top is measured once per line, side and hold (`clearSet`): code review v0.029, re-read every
+   * frame the box dropped mid-line when «Centrar» or the speed button appeared (session-play's VELA-jump check). A
+   * new screen width (the phone turned) measures it again: a width set for landscape must not stay upright.
    */
   let clearSet = false;
+  let clearW = 0;
   function applySide(r0: DOMRect = rootRect(), target: { rect: Rect; id: TargetId } | null = null): void {
     box.classList.toggle('at-top', boxTop);
+    if (Math.round(r0.width) !== clearW) {
+      clearW = Math.round(r0.width);
+      clearSet = false;
+    }
     if (boxTop) {
-      // --sty-top: set by the game UI below its floating objective, so VELA never covers it; and below the dish's
+      // --sty-top: set by the game UI below its floating objective, so VELA never covers it; and clear of the dish's
       // corner buttons when she would sit on them.
       if (!clearSet || !box.style.top) {
-        clearSet = true;
-        const clear = clearTop(r0, target);
+        // Measured while hidden (the frame it leaves to change side) it is measured again once it shows.
+        clearSet = !box.hidden;
+        box.style.width = '';
+        box.style.left = '';
+        const s = clearSpot(r0, target);
+        const clear = s && s.y > s.top ? Math.round(s.y) : 0;
+        if (s && s.w < s.full - 0.5) {
+          box.style.width = `min(${Math.floor(s.w)}px, calc(100% - 20px))`;
+          box.style.left = `${Math.round(s.x + s.w / 2)}px`;
+        } else box.style.width = '';
         box.style.top = `max(${clear ? `${clear}px, ` : ''}var(--sty-top, 64px), calc(env(safe-area-inset-top) + 56px))`;
       }
       box.style.bottom = '';
     } else {
       box.style.bottom = 'max(14px, calc(env(safe-area-inset-bottom) + 10px))';
       box.style.top = '';
+      box.style.width = '';
+      box.style.left = '';
     }
   }
 
