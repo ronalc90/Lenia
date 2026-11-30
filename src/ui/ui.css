@@ -4736,6 +4736,9 @@
 }
 .bl:not(.is-wide) .hud-clock .ss-time {
   min-width: 0;
+  /* Gremlin 2 #3: the column shrinks with the pill, so a label too long for it ends in «…» inside it (the grid's
+     content-sized column ran «0:15 / Sesión 1» over the Journal). */
+  grid-template-columns: minmax(0, 1fr);
 }
 .bl:not(.is-wide) .hud-clock .ss-time small {
   overflow: hidden;
@@ -4787,6 +4790,33 @@
   }
   .bl:not(.is-wide) .ess-rate {
     min-width: 6.5ch;
+  }
+}
+/* Gremlin 2 #3: at 320 px with a 24-px system font the counter (drop, gap and a 4-digit figure: 139 px) and the two
+   menu buttons left the clock a 61-px slot; «0:15» needs 88 px and «Sesión 1» 78, so they ran 1431 px² over the
+   Journal and its red dot. A narrow screen for its font (16.2 em: up to ~389 px at 24 px, never at 16 px) drops the
+   drop (the figure and «luz/s» say what it is; the button's label reads it), steps the figure down a token and
+   tightens the row's air: the slot grows to ~106 px (en) – 116 px (es). Narrower still for its font (14 em: a 320-px
+   phone at 24 px), the label is three quarters of the HUD's text (15.75 px there, 13 px with a normal font) so that
+   «Session 12», «Waking up» or «⏸ En pausa» fit beside it rather than end in «…» (the last resort). */
+@media (max-width: 16.2em) {
+  .bl:not(.is-wide) .bl-hud {
+    gap: 2px;
+    padding-left: max(6px, env(safe-area-inset-left));
+  }
+  .bl:not(.is-wide) .hud-ess .ess-icwrap {
+    display: none;
+  }
+  .bl:not(.is-wide) .bl-hud .ess-val {
+    font-size: var(--bl-fs-lead);
+  }
+  .bl:not(.is-wide) .hud-clock .ss-hud {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 14em) {
+  .bl:not(.is-wide) .hud-clock .ss-time small {
+    font-size: 0.75em;
   }
 }
 /* A phone HUD has room for "Sesión 1", not for "Siembra para empezar" (the dish says "¡Toca aquí!"). */

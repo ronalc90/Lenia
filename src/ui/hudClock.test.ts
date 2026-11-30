@@ -74,3 +74,41 @@ describe('the phone HUD clock (Gremlin v0.028 #2–#4)', () => {
     expect(steps.some((r) => r.selectors.includes('.hud-clock .ss-dial') && decl(r, 'display') === 'none')).toBe(true);
   });
 });
+
+// Gremlin 2 #3: at 320 px with a large system font (24 px) the counter kept its drop and its 4-digit figure, the clock's
+// slot was 61 px and «0:15 / Sesión 1» (88 px) ran 1431 px² over the Journal, its red dot under the digits. The boxes are
+// checked by tests/e2e/gremlin 17.
+describe('the phone HUD clock with a large system font (Gremlin 2 #3)', () => {
+  /** The `max-width` (em) of the media queries where `selector` has `prop: value`. */
+  const emSteps = (selector: string, prop: string, value: string): number[] =>
+    RULES.filter((r) => r.selectors.includes(selector) && decl(r, prop) === value)
+      .flatMap((r) => r.at.map((a) => /^@media \(max-width: ([\d.]+)em\)$/.exec(a)?.[1]))
+      .filter((x): x is string => !!x)
+      .map(Number);
+
+  it('a narrow phone with a large system font drops the counter’s drop and steps its figure down, in em', () => {
+    const icon = emSteps('.bl:not(.is-wide) .hud-ess .ess-icwrap', 'display', 'none');
+    const figure = emSteps('.bl:not(.is-wide) .bl-hud .ess-val', 'font-size', 'var(--bl-fs-lead)');
+    expect(icon.length, 'no @media (max-width: …em) rule hiding the drop').toBeGreaterThan(0);
+    expect(figure).toEqual(icon);
+    for (const em of icon) {
+      // Not with a normal font, even at 320 px (16 px per em); with a 24-px font at 320 and 360 px, not at 390 px.
+      expect(em * 16).toBeLessThan(320);
+      expect(em * 24).toBeGreaterThanOrEqual(360);
+      expect(em * 24).toBeLessThan(390);
+    }
+  });
+
+  it('narrower still for its font (a 320-px phone at 24 px, not at 22 px) the label steps down to a relative size', () => {
+    const steps = emSteps('.bl:not(.is-wide) .hud-clock .ss-time small', 'font-size', '0.75em');
+    expect(steps.length, 'no @media (max-width: …em) rule for the label').toBeGreaterThan(0);
+    for (const em of steps) {
+      expect(em * 24).toBeGreaterThanOrEqual(320);
+      expect(em * 22).toBeLessThan(320);
+    }
+  });
+
+  it('the clock’s label shrinks with its pill and can only end in «…» inside it, never run over the Journal', () => {
+    expect(ruleFor('.bl:not(.is-wide) .hud-clock .ss-time').map((r) => decl(r, 'grid-template-columns'))).toContain('minmax(0, 1fr)');
+  });
+});

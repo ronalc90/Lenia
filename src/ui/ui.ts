@@ -1106,9 +1106,13 @@ class BiolumaUI implements UI {
   }
 
   hudAnchor(id: 'essence' | 'datos' | 'clock'): DOMRect | null {
+    // A narrow phone with a large font hides the drop (Gremlin 2 #3): the light flies to the figure instead.
+    const drop = this.essBtn.querySelector('.ess-ic') as HTMLElement | null;
     const el =
       id === 'essence'
-        ? (this.essBtn.querySelector('.ess-ic') as HTMLElement | null)
+        ? drop?.offsetParent
+          ? drop
+          : this.essVal
         : id === 'datos'
           ? (document.querySelector('.ss-prev:not([hidden])') as HTMLElement | null)
           : (this.clockSlot.querySelector('.ss-dial') as HTMLElement | null);
