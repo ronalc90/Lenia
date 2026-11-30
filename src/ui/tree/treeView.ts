@@ -1112,7 +1112,23 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     // A sheet that opens (or turns to another node) brings its blocks in one after another: 40 ms
     // apart after 80 ms, at most six waiting (B-5). A re-render of the same node (a buy) does not.
     if (fresh) staggerIn(sheet.children);
+    fitSheet();
   }
+
+  /**
+   * A sheet squeezed under VELA's docked bubble and her choice (tree.css max-height, Gremlin v0.028 #15) may have no
+   * room for its sticky «Comprar» below its head: the button then scrolls with the sheet instead of sitting on the head
+   * and its ×, where a tap meant to close would buy.
+   */
+  function fitSheet(): void {
+    const head = sheet.querySelector('.rt-sh-head') as HTMLElement | null;
+    const buy = sheet.querySelector('.rt-buy') as HTMLElement | null;
+    const squeezed = !!head && !!buy && sheet.clientHeight < head.offsetTop + head.offsetHeight + buy.offsetHeight + 24;
+    sheet.classList.toggle('squeezed', squeezed);
+  }
+  // Her bubble changes size line by line without telling the Tree: the sheet's own size says it.
+  const sheetSize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitSheet()) : null;
+  sheetSize?.observe(sheet);
 
   sheet.addEventListener('pointerdown', (e) => (sheetPressAt = e.timeStamp), { capture: true });
   sheet.addEventListener('click', (e) => {
@@ -1461,6 +1477,7 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       cancelAnimationFrame(datosTween);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('bl-story-dock', onDock);
+      sheetSize?.disconnect();
       el.remove();
     },
   };

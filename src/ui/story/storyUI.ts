@@ -476,6 +476,30 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
     }
   }
 
+  /** How far down (viewport px) her docked bubble and its choice reach; 0 = not docked. */
+  let dockBottom = 0;
+  /**
+   * Docked over a screen of its own, she tells it where her bubble ends (--sty-dock-bottom): the Tree's open sheet
+   * starts below it (Gremlin v0.028 #15: «¡La noche puede avanzar!…» sat on the sheet's head and its ×, and a tap on
+   * × did nothing until she was tapped away). Removed when she is not docked.
+   */
+  function publishDock(): void {
+    let b = 0;
+    if (held === 'dock') {
+      for (const e of [box, choice, task]) {
+        if (e.hidden || e.style.visibility === 'hidden') continue;
+        const r = e.getBoundingClientRect();
+        if (r.height > 0) b = Math.max(b, r.bottom);
+      }
+    }
+    b = Math.ceil(b);
+    if (b === dockBottom) return;
+    dockBottom = b;
+    const rs = document.documentElement.style;
+    if (b > 0) rs.setProperty('--sty-dock-bottom', `${b}px`);
+    else rs.removeProperty('--sty-dock-bottom');
+  }
+
   function place(r0: DOMRect): void {
     const W = r0.width;
     const H = r0.height;
@@ -637,6 +661,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
       taskFace.frame(t, dt, 0, false);
     }
     place(r0);
+    publishDock();
     spot.resize(r0.width, r0.height, dpr);
     spot.frame(t, dt, reduce);
     hints.resize(r0.width, r0.height, dpr);
@@ -878,6 +903,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
       window.removeEventListener('keydown', onKey);
       if (raf) cancelAnimationFrame(raf);
       cine?.dispose();
+      document.documentElement.style.removeProperty('--sty-dock-bottom');
       layer.remove();
     },
   };

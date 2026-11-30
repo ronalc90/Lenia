@@ -566,7 +566,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 64%;
+  /* Never under VELA docked at the top (--sty-dock-bottom: where her bubble and its choice end, src/ui/story storyUI
+     publishDock): Gremlin v0.028 #15, her «¡La noche puede avanzar!…» covered the sheet's head and its ×. 8 px of air,
+     and max-height counts the content only: minus the top padding and border (13 px) and the bottom padding. */
+  max-height: min(64%, calc(100% - var(--sty-dock-bottom, 0px) - 8px - 13px - max(16px, env(safe-area-inset-bottom))));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px 16px max(16px, env(safe-area-inset-bottom));
@@ -1144,6 +1147,12 @@
     pointer-events: auto;
   }
 }
+/* Below 1352 px VELA's docked 560-px bubble (centred) reaches over the side card: the card starts under it (#15). */
+@media (min-width: 900px) and (max-width: 1351px) {
+  .rt-sheet {
+    top: max(88px, calc(var(--sty-dock-bottom, 0px) + 8px));
+  }
+}
 
 /* ───── Animations ───── */
 @keyframes rt-rec {
@@ -1255,6 +1264,10 @@
 }
 .rt-sheet .rt-buy:disabled {
   box-shadow: none;
+}
+/* Squeezed under VELA (treeView fitSheet): «Comprar» scrolls with the sheet, never over its head and × (#15). */
+.rt-sheet.squeezed .rt-buy {
+  position: static;
 }
 /* "¿Por qué cuesta esto? ›": one quiet line. */
 .rt-pricebox.compact {
