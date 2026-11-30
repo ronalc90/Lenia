@@ -201,6 +201,34 @@ describe('the Sembrar button (ADR-031)', () => {
     expect(g.actions.sow!()).not.toBeNull();
   });
 
+  // Code review v0.029: the room's settle ran only with the dish stepping, so a room closed just before VELA's
+  // «Con 4 de luz pones otra semilla» (t_seedcost, pointing at Sembrar) kept «Sin sitio» for her whole line on a still
+  // dish with a free spot. Under her line alone the hand is free (catchWhilePaused) and nothing moves: room that lasts
+  // opens the button there too. The player's own pause keeps the verdict as it was.
+  it('the button\'s room opens while VELA\'s line holds a still dish with a free spot', () => {
+    const { g } = smallDish();
+    const blocking = [creature({ id: 1, x: 116, y: 116, radius: 20 })];
+    const aside = [creature({ id: 1, x: 156, y: 116, radius: 6 })];
+    let step = 100;
+    const feed = (bodies: typeof blocking, seconds: number) => {
+      for (let t = 0; t < seconds - 1e-9; t += 0.2) {
+        step += 10;
+        g.tick(0.2, report(bodies, [], step));
+      }
+      return g.view().sowSpot !== null;
+    };
+    expect(feed(blocking, 0.2)).toBe(false); // closed
+    // The player's pause: the verdict waits with the dish.
+    g.isPaused = true;
+    expect(feed(aside, C.SOW_ROOM_SETTLE_S + 1)).toBe(false);
+    // VELA's line alone (main.ts: the 'story' source): the room settles and the button opens.
+    g.catchWhilePaused = true;
+    expect(feed(aside, C.SOW_ROOM_SETTLE_S + 0.4)).toBe(true);
+    expect(g.actions.sow!()).not.toBeNull();
+    g.isPaused = false;
+    g.catchWhilePaused = false;
+  });
+
   it('a seed that never takes gives back what it cost', () => {
     const { g, log } = sowingGame();
     g.tick(0.1, report([], [], 100));

@@ -1421,7 +1421,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
   /**
    * Gremlin v0.028 #2: «Sembrar · Sin sitio» ⇄ «4 de luz» every 2–5 s as a swimmer crossed the only free spot. The room
    * closes as soon as no spot has room (never a seed inside the margin) and opens again only once a spot has kept its
-   * room for SOW_ROOM_SETTLE_S of play in a row. Runs with the dish (not while paused).
+   * room for SOW_ROOM_SETTLE_S of play in a row. Runs with the dish and under VELA's line (not the player's pause).
    */
   function sowRoomTick(dt: number): void {
     if (!sessions || roomySpot() === null) {
@@ -3919,8 +3919,10 @@ export function createGame(deps: GameDeps, save?: string): Game {
       if (plants.length) bus.emit('dishSeed', { specs: plants });
     }
     if (report) processReport(report);
+    // The Sembrar room settles with the dish, and under VELA's line alone too (code review v0.029: her t_seedcost
+    // points at Sembrar; a still dish with a free spot must not read «Sin sitio» for her whole line).
+    if (!paused || catchWhilePaused) sowRoomTick(dt);
     if (paused) return;
-    sowRoomTick(dt);
     // The tutorial's clock never waits forever (a story that never closes its line).
     const held = ses();
     if (held?.hold && held.phase === 'ready') {
