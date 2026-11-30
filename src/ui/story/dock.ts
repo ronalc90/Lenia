@@ -83,6 +83,25 @@ export function boxOnTop(target: Box | null, big: boolean, sow: Box | null, H: n
   return !!sow && sow.w > 0 && sow.y + sow.h / 2 > H * 0.55;
 }
 
+/** Air between VELA's box and a button it keeps clear of (px). */
+export const KEEP_CLEAR_GAP = 8;
+
+/**
+ * Where VELA's box starts when it sits at the top (px of the story layer): at `top` (under the HUD), or lower, below
+ * every button of the screen under her it would cover there (Gremlin v0.028 #13: «Hola. Soy VELA…» and «Está
+ * naciendo…» sat on the dish's «Pausa» and «Limpiar placa»). Buttons beside the box (a wide screen) leave it where it
+ * is. It never goes so low that it reaches what lies below it (`floors`: the Sembrar button, QA-4 N15, and the small
+ * target the line points at, which sent the box to the top): those win.
+ */
+export function boxTopClear(top: number, box: { x: number; w: number; h: number }, buttons: readonly Box[], floors: readonly (Box | null)[], gap = KEEP_CLEAR_GAP): number {
+  const across = (b: Box) => b.w > 0 && b.h > 0 && b.x < box.x + box.w && b.x + b.w > box.x;
+  let y = top;
+  // Top to bottom, so a button under one that pushed the box down pushes it again (Centrar under Pausa).
+  for (const b of [...buttons].sort((p, q) => p.y - q.y)) if (across(b) && b.y < y + box.h + gap && b.y + b.h + gap > y) y = b.y + b.h + gap;
+  for (const f of floors) if (f && across(f) && f.y > top && y + box.h + gap > f.y) y = Math.max(top, f.y - gap - box.h);
+  return y;
+}
+
 /**
  * Does «Saltar» skip the WHOLE tutorial here (two taps) rather than this one scene? On VELA's first line; and on every
  * tutorial box when that line was never watched (v0.028: a player who sowed before it could play lost its button, and

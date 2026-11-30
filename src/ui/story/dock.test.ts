@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxOnTop, endsWithTree, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
+import { boxOnTop, boxTopClear, endsWithTree, KEEP_CLEAR_GAP, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
 
 describe('VELA docks over a sheet without dimming it (owner bug B-10.2)', () => {
   it('docked: no dim, no scrim, no spotlight behind the sheet', () => {
@@ -105,5 +105,58 @@ describe('VELA\'s box never sits on the Sembrar button (QA-4 N15)', () => {
     expect(skipsTutorial(sc('a1_night', false), false)).toBe(false);
     expect(skipsTutorial(sc('t_born', true, true), false)).toBe(false); // an archive replay skips only itself
     expect(skipsTutorial(null, false)).toBe(false);
+  });
+});
+
+// Gremlin v0.028 #13 (T13-tutorial-tapa-pausa.png): in the tutorial «Hola. Soy VELA…» and «Está naciendo…» sat at the
+// top over the dish's «Pausa» (top left) and «Limpiar placa» (top right), on a phone, with a big font and at 320 px.
+describe('VELA\'s box at the top never covers the dish\'s corner buttons (Gremlin v0.028 #13)', () => {
+  // iPhone 13 (390 × 664): the box under the HUD, the dish's 48-px corner buttons 10 px inside it, Sembrar low.
+  const box = { x: 10, w: 370, h: 112 };
+  const pause = { x: 18, y: 72, w: 48, h: 48 };
+  const clean = { x: 324, y: 72, w: 48, h: 48 };
+  const sow = { x: 94, y: 498, w: 147, h: 62 };
+  const covers = (y: number, b: { x: number; y: number; w: number; h: number }) =>
+    b.x < box.x + box.w && b.x + b.w > box.x && b.y < y + box.h && b.y + b.h > y;
+
+  it('Gremlin #13: the box starts below «Pausa» and «Limpiar placa», and still ends above Sembrar', () => {
+    const y = boxTopClear(64, box, [pause, clean], [sow]);
+    expect(covers(y, pause)).toBe(false);
+    expect(covers(y, clean)).toBe(false);
+    expect(y).toBe(pause.y + pause.h + KEEP_CLEAR_GAP);
+    expect(y + box.h).toBeLessThanOrEqual(sow.y - KEEP_CLEAR_GAP);
+  });
+
+  it('a button under one that already pushed it down («Centrar» under «Pausa») pushes it again', () => {
+    const centre = { x: 18, y: 128, w: 110, h: 48 };
+    const y = boxTopClear(64, box, [centre, pause, clean], [sow]);
+    for (const b of [pause, clean, centre]) expect(covers(y, b)).toBe(false);
+  });
+
+  it('a big font: a taller box at 320 px still clears the buttons and Sembrar', () => {
+    const narrow = { x: 10, w: 300, h: 190 };
+    const y = boxTopClear(64, narrow, [{ x: 18, y: 72, w: 48, h: 48 }, { x: 254, y: 72, w: 48, h: 48 }], [{ x: 60, y: 420, w: 140, h: 62 }]);
+    expect(y).toBe(128);
+    expect(y + narrow.h).toBeLessThanOrEqual(420 - KEEP_CLEAR_GAP);
+  });
+
+  it('buttons beside the box (a wide screen) leave it where it is', () => {
+    const wide = { x: 403, w: 560, h: 112 };
+    expect(boxTopClear(64, wide, [{ x: 200, y: 72, w: 48, h: 48 }, { x: 1100, y: 72, w: 48, h: 48 }], [null])).toBe(64);
+  });
+
+  it('QA-4 N15 wins: with no room between the buttons and Sembrar, the box never reaches Sembrar', () => {
+    const lowSow = { x: 94, y: 230, w: 147, h: 62 };
+    const y = boxTopClear(64, box, [pause, clean], [lowSow]);
+    expect(y + box.h).toBeLessThanOrEqual(lowSow.y - KEEP_CLEAR_GAP);
+    expect(y).toBeGreaterThanOrEqual(64);
+  });
+
+  it('the small target the line points at (it sent the box to the top) stays uncovered too', () => {
+    const creature = { x: 150, y: 250, w: 86, h: 86 };
+    const y = boxTopClear(64, box, [pause, clean], [sow, creature]);
+    expect(covers(y, creature)).toBe(false);
+    // A target above the box's own place is not a floor (the box never goes above where it starts).
+    expect(boxTopClear(64, box, [pause, clean], [{ x: 150, y: 10, w: 60, h: 40 }])).toBe(128);
   });
 });

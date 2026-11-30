@@ -22,7 +22,7 @@ import { Cinematic } from './cinematic';
 import { HintLayer } from './hints';
 import { Portrait } from './portraits';
 import { Spotlight, type Rect } from './spotlight';
-import { boxOnTop, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box } from './dock';
+import { boxOnTop, boxTopClear, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box } from './dock';
 import { visibleShare, VISIBLE_SHARE } from './occlusion';
 import { DURATION, EASING } from '../art/motion';
 import { S, tr } from './strings';
@@ -52,6 +52,11 @@ export interface StoryUIOptions {
    * Tree): her bubble sits at the top, never over the screen's buttons. null = normal.
    */
   hold?(sceneId: string | null): 'hide' | 'dock' | null;
+  /**
+   * Buttons of the screen under her (viewport rects) that her box keeps clear of when it sits at the top over the
+   * dish: the dish's corner buttons «Pausa» and «Limpiar placa» (Gremlin v0.028 #13). Docked, it is not asked.
+   */
+  keepClear?(): readonly DOMRect[];
 }
 
 export interface StoryUI {
@@ -435,11 +440,35 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
     return targetRect(['seed'], r0)?.rect ?? null;
   }
 
-  function applySide(): void {
+  /**
+   * Below the buttons her box would cover at the top (dock.ts boxTopClear, Gremlin v0.028 #13), in px of the layer;
+   * 0 = none in the way. Docked over a screen of its own (the Tree) the screen makes room for her instead.
+   */
+  function clearTop(r0: DOMRect, target: { rect: Rect; id: TargetId } | null): number {
+    if (held === 'dock' || !opts.keepClear) return 0;
+    const rects = opts.keepClear();
+    if (!rects.length) return 0;
+    const bw = box.offsetWidth || Math.min(560, r0.width - 20);
+    const top = parseFloat(document.documentElement.style.getPropertyValue('--sty-top')) || 64;
+    const buttons = rects.map((r) => ({ x: r.left - r0.left, y: r.top - r0.top, w: r.width, h: r.height }));
+    // A small target the line points at stays in sight below her, like Sembrar (the dish itself is no floor).
+    const small = target && target.id !== 'dish' && target.rect.w * target.rect.h <= r0.width * r0.height * 0.3 ? target.rect : null;
+    const y = boxTopClear(top, { x: (r0.width - bw) / 2, w: bw, h: box.offsetHeight || 112 }, buttons, [sowRect(r0), small]);
+    return y > top ? Math.round(y) : 0;
+  }
+
+  /** The clearance the box's top was last set with (px; 0 = none). */
+  let boxClear = 0;
+  function applySide(r0: DOMRect = rootRect(), target: { rect: Rect; id: TargetId } | null = null): void {
     box.classList.toggle('at-top', boxTop);
     if (boxTop) {
-      // --sty-top: set by the game UI below its floating objective, so VELA never covers it.
-      box.style.top = 'max(var(--sty-top, 64px), calc(env(safe-area-inset-top) + 56px))';
+      // --sty-top: set by the game UI below its floating objective, so VELA never covers it; and below the dish's
+      // corner buttons when she would sit on them.
+      const clear = clearTop(r0, target);
+      if (clear !== boxClear || !box.style.top) {
+        boxClear = clear;
+        box.style.top = `max(${clear ? `${clear}px, ` : ''}var(--sty-top, 64px), calc(env(safe-area-inset-top) + 56px))`;
+      }
       box.style.bottom = '';
     } else {
       box.style.bottom = 'max(14px, calc(env(safe-area-inset-bottom) + 10px))';
@@ -476,7 +505,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
           reenter = true;
         }
       }
-      applySide();
+      applySide(r0, tg);
     }
     if (!choice.hidden) {
       // The options start where the box really ends (QA-3 N8: docked under the Tree's bar, the box sat lower than
