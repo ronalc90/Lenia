@@ -53,6 +53,19 @@ export function toastWideTop(toastTop: number, cornerBottom: number, velaBottom 
   return Math.max(toastTop, cornerBottom + TOAST_GAP, velaBottom > 0 ? velaBottom + TOAST_GAP : 0);
 }
 
+/** The band a toast in its slot takes from its top, px: two lines and its padding (ui.css .toast). */
+export const TOAST_SLOT_H = 48;
+
+/**
+ * Where a toast in its slot starts (dish px): `toastTop`, unless VELA's box (dish px, null when not at the top) reaches
+ * into that band; then under her box, so the toast is never drawn behind her (code review v0.029 #7: in landscape her
+ * narrowed box sits between the corner buttons, the toast's slot; on a 320-px phone her box starts inside its band).
+ */
+export function toastNarrowTop(toastTop: number, vela: { top: number; bottom: number } | null): number {
+  if (!vela || vela.top >= toastTop + TOAST_SLOT_H || vela.bottom <= toastTop) return toastTop;
+  return vela.bottom + TOAST_GAP;
+}
+
 /** A finger that moves farther than this is not a tap. */
 const TAP_SLOP_PX = 10;
 /** An upward swipe this long dismisses. */

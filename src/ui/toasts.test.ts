@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOAST_CALM_MS, TOAST_GAP, TOAST_READ_MS, TOAST_SETTLE_MS, toastGestureResult, toastMayEnter, toastWide, toastWideTop, toastYieldAction, toastYields } from './toasts';
+import { TOAST_CALM_MS, TOAST_GAP, TOAST_READ_MS, TOAST_SETTLE_MS, TOAST_SLOT_H, toastGestureResult, toastMayEnter, toastNarrowTop, toastWide, toastWideTop, toastYieldAction, toastYields } from './toasts';
 
 describe('toasts close when tapped (owner bug B-10.4)', () => {
   it('a tap on a toast without an action closes it', () => {
@@ -86,6 +86,16 @@ describe('a toast never clips its text (Gremlin 2 #5)', () => {
     expect(toastWideTop(52, 53, 171)).toBe(171 + TOAST_GAP);
     // No box at the top (0): as before.
     expect(toastWideTop(52, 53, 0)).toBe(53 + TOAST_GAP);
+  });
+
+  it('a toast in its slot that VELA\'s box reaches into goes under her box too (code review v0.029 #7)', () => {
+    // Landscape: her narrowed box sits between the corner buttons, in the toast's slot (dish px).
+    expect(toastNarrowTop(52, { top: 4, bottom: 116 })).toBe(116 + TOAST_GAP);
+    // Portrait 320 px: her box starts just under the corner buttons, inside the slot's band.
+    expect(toastNarrowTop(52, { top: 59, bottom: 171 })).toBe(171 + TOAST_GAP);
+    // Her box well below the slot, or none: the toast keeps its slot.
+    expect(toastNarrowTop(52, { top: 52 + TOAST_SLOT_H + 1, bottom: 260 })).toBe(52);
+    expect(toastNarrowTop(52, null)).toBe(52);
   });
 
   const rules = (sel: string) => css.split(sel + ' {').slice(1).map((r) => r.slice(0, r.indexOf('}')));

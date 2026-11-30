@@ -44,7 +44,7 @@ import { BestiaryPanel } from './panel-bestiary';
 import { openLeaderboard } from './leaderboard';
 import type { LeaderboardClient } from './leaderboard-types';
 import { createSplash, type Splash } from './splash';
-import { Toasts, toastWideTop } from './toasts';
+import { Toasts, toastNarrowTop, toastWideTop } from './toasts';
 import { SESSION_UI } from '../game/treeText';
 import { MOMENT_MIN_RUN_SECONDS, MOTES_FROM_SESSION, SAVE_STREAK_HITS, SESSION_SIM_PACE, SESSION_TOAST_MAX_MS, SIM_STEPS_PER_SEC, SWEEP_REHIT_S } from '../game/cycleBalance';
 import { safeSowSpot } from './sowHint';
@@ -1528,8 +1528,11 @@ class BiolumaUI implements UI {
         toast = `${Math.max(52, Math.round(this.objEl.offsetTop + this.objEl.offsetHeight + 6))}px`;
       }
     }
-    // A toast too long for the slot between the dish's top corner buttons goes across the dish, under them (Gremlin 2 #5).
-    const wide = `${toastWideTop(parseInt(toast, 10), this.cornerFabsBottom(), this.velaTopBoxBottom())}px`;
+    // A toast too long for the slot between the dish's top corner buttons goes across the dish, under them (Gremlin 2 #5);
+    // either kind goes under VELA's box when her box reaches its place (code review v0.029 #4, #7).
+    const vela = this.velaTopBox();
+    const wide = `${toastWideTop(parseInt(toast, 10), this.cornerFabsBottom(), vela?.bottom ?? 0)}px`;
+    toast = `${toastNarrowTop(parseInt(toast, 10), vela)}px`;
     if (v + toast + wide !== this.topInset) {
       this.topInset = v + toast + wide;
       document.documentElement.style.setProperty('--sty-top', v);
@@ -1545,16 +1548,20 @@ class BiolumaUI implements UI {
   }
 
   /**
-   * Where VELA's box ends (dish px) while it hangs at the top of the dish; 0 when it is hidden, held or at the bottom.
-   * A wide toast goes under it instead of behind it (toasts.ts toastWideTop).
+   * VELA's box over the top half of the dish, across its middle (dish px); null when it is hidden, held behind a card
+   * (.sty-held hides it from the stylesheet: code review v0.029 #4), at the bottom or beside the toasts' column.
+   * Toasts go under it instead of behind it (toasts.ts toastNarrowTop, toastWideTop).
    */
-  private velaTopBoxBottom(): number {
+  private velaTopBox(): { top: number; bottom: number } | null {
     const box = document.querySelector<HTMLElement>('.sty-box');
-    if (!box || box.hidden || box.style.visibility === 'hidden') return 0;
+    if (!box || box.hidden) return null;
     const r = box.getBoundingClientRect();
     const d = this.dishUI.getBoundingClientRect();
-    if (r.height <= 0 || d.height <= 0 || r.top > d.top + d.height / 2) return 0;
-    return Math.max(0, Math.round(r.bottom - d.top));
+    if (r.height <= 0 || d.height <= 0 || r.top > d.top + d.height / 2) return null;
+    const mid = d.left + d.width / 2;
+    if (r.left > mid || r.right < mid) return null;
+    if (getComputedStyle(box).visibility === 'hidden') return null;
+    return { top: Math.round(r.top - d.top), bottom: Math.round(r.bottom - d.top) };
   }
 
   /** Where the dish's buttons in its top corners end (dish px): Pausa, Limpiar placa and, when shown, Velocidad, Centrar. */
