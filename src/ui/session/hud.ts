@@ -151,9 +151,10 @@ export function dialTarget(v: SessionHudView): number {
 /**
  * The pill's own label while the run's creature wakes: as short as «Sesión 12» (QA-4: «EL RELOJ ESPERA A QUE
  * DESPIERTE» made the pill grow over the LUZ counter and the Journal). The whole sentence is the wide screen's
- * second label (hudWaitSub).
+ * second label (hudWaitSub). Gremlin v0.028 #3: never longer than «Sesión 100», the widest label the phone pill is
+ * sized for (ui.css, the phone HUD's clock): «Despertando» needed 83 px where the pill holds 77.
  */
-export const HUD_WAKE_SHORT: Text = { es: 'Despertando', en: 'Waking up' };
+export const HUD_WAKE_SHORT: Text = { es: 'Despierta…', en: 'Waking up' };
 
 /**
  * Does the clock wait for the run's creature to wake? The game's `clockWait` (one state for the clock-start rules,

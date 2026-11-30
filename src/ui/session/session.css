@@ -173,7 +173,9 @@
   margin-left: 2px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: var(--bl-gold);
+  /* The luminous gold in both themes: the light theme's --bl-gold (#855600) is a text colour, and the dark ink on
+     it read 2:1 (Gremlin v0.028 #3 pass). */
+  background: var(--bl-lum-spark, #ffd166);
   color: #2a1d00;
   font: 800 var(--bl-fs-caption)/1 var(--bl-font-ui);
   white-space: nowrap;

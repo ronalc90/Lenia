@@ -4693,7 +4693,9 @@
    Now the pill is exactly as wide as its slot (never as its label: pausing never nudges anything, CLS 0), and
    what is inside steps down as the slot narrows: a 40-px dial, a 28-px dial, no dial. The steps are in rem, so
    a large system font steps down sooner. The counter keeps its 4-digit reservation (the row's cells keep their
-   size up to «9.999», CICLO §15). «…» stays only as a last resort. */
+   size up to «9.999», CICLO §15). Every label (es/en: «Sesión 100», «⏸ En pausa», «Session 100»,
+   «Waking up», «Despierta…») fits each step from 320 px up: the label is in sentence case without tracking
+   (the upper-case instrument label needed 83 px for «⏸ EN PAUSA»). «…» stays only as a last resort. */
 .bl:not(.is-wide) .bl-hud .hud-ess {
   flex: none;
   padding-right: 2px;
@@ -4718,10 +4720,18 @@
 .bl:not(.is-wide) .hud-clock .ss-time small {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* «Despertando» fits the pill without its tracking (390 px: «DESPERT…»). */
-.bl:not(.is-wide) .hud-clock .ss-hud.waking .ss-time small {
+  text-transform: none;
   letter-spacing: 0;
+}
+/* The «¡Recta final! ×1,5» chip hangs from the pill's lower edge, under the label: inside the pill it squeezed
+   the label and the time. */
+.bl:not(.is-wide) .hud-clock .ss-sprint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 100%;
+  margin: 0;
+  transform: translate(-50%, -3px);
 }
 /* Room for «Session 100» (77 px) beside a 40-px dial: 8.75rem; beside a 28-px one: 7.75rem. */
 @container hud-clock (max-width: 8.75rem) {

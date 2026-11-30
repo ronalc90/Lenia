@@ -484,6 +484,15 @@ describe('the clock pill never grows over the HUD (QA-4)', () => {
     }
   });
 
+  it('Gremlin v0.028 #3: no label of the pill is longer than «Sesión 100», in either language', () => {
+    const v = { phase: 'running' as const, remaining: 20, total: 20, n: 100, sprint: null };
+    for (const l of ['es', 'en'] as const) {
+      const widest = hudSub(v, false, l).length;
+      expect(hudSub({ ...v, wakeHold: true }, false, l).length).toBeLessThanOrEqual(widest);
+      expect(hudSub(v, true, l).length).toBeLessThanOrEqual(widest);
+    }
+  });
+
   it('QA-4: the wait is read from the game\'s clockWait when it has one, else from wakeHold', () => {
     expect(clockWaitOf({ wakeHold: true })).toBe(true);
     expect(clockWaitOf({ wakeHold: false })).toBe(false);

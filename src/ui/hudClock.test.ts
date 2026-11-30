@@ -63,6 +63,12 @@ describe('the phone HUD clock (Gremlin v0.028 #2–#4)', () => {
     expect(ruleFor('.bl:not(.is-wide) .hud-clock').map((r) => decl(r, 'container'))).toContain('hud-clock / inline-size');
   });
 
+  it('the label is in sentence case without tracking (the upper-case one did not fit «⏸ EN PAUSA»)', () => {
+    const small = ruleFor('.bl:not(.is-wide) .hud-clock .ss-time small');
+    expect(small.map((r) => decl(r, 'text-transform'))).toContain('none');
+    expect(small.map((r) => decl(r, 'letter-spacing'))).toContain('0');
+  });
+
   it('a narrow slot drops the dial before it cuts a label, in rem (a large system font steps down sooner)', () => {
     const steps = RULES.filter((r) => r.at.some((a) => /^@container hud-clock \(max-width: [\d.]+rem\)$/.test(a)));
     expect(steps.some((r) => r.selectors.includes('.hud-clock .ss-dial') && decl(r, 'display') === 'none')).toBe(true);
