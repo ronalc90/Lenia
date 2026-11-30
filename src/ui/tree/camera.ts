@@ -201,3 +201,13 @@ export function tapAllowed(now: number, lastMoveAt: number): boolean {
 export function buyPressAllowed(pressAt: number, sheetShownAt: number, camMovedAt: number): boolean {
   return tapAllowed(pressAt, Math.max(sheetShownAt, camMovedAt));
 }
+
+/**
+ * When the sheet counts as shown again after a purchase (the `sheetShownAt` of buyPressAllowed): a purchase turns the
+ * sheet to the node's next level like opening it anew, and on a phone the sheet first sinks to its peek and comes back
+ * `peekMs` later. Gremlin v0.028 #3: «Comprar Más tiempo · 2» became «· 3» under the same finger and the second tap of
+ * a double tap (a bouncing finger) bought level 2 too. A deliberate tap once the sheet is back still buys.
+ */
+export function sheetShownAfterBuy(boughtAt: number, peekMs: number): number {
+  return boughtAt + Math.max(0, peekMs);
+}

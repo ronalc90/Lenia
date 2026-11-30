@@ -55,7 +55,7 @@ import { mountPortrait } from '../portrait';
 import { ROUTE_ICON } from '../art/icons';
 import { DURATION, EASING, pop, staggerIn } from '../art/motion';
 import { nightSheetTitle, nodeWhy, sheetCounters, WHY_UI } from './why';
-import { D, FAR_Z, PHONE_Z_MIN, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, openingCam, revealCam, tapAllowed, type Area, type Cam } from './camera';
+import { D, FAR_Z, PHONE_Z_MIN, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
 import { treeIcon } from './icons';
 import { screenChanged } from '../pressGuard';
 import { DISH_DIAMETERS } from '../../core/dish';
@@ -117,6 +117,8 @@ const S = TREE_RADIUS + 1.8;
 const GATE_LABEL_ANGLE = ((-90 + 5.5 * (360 / 7)) * Math.PI) / 180;
 /** Night boundaries: dashed circles between the last ring of a night and the first of the next. */
 const GATES = TREE_GATES;
+/** A purchase on a phone: the sheet sinks to its peek and comes back this long after (B-9: the burst is seen). */
+const PEEK_MS = DURATION.celebrate + 200;
 
 const tx = (t: Text, l: Lang): string => t[l];
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -1173,6 +1175,10 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       return;
     }
     sound(id === 'lab' ? 'night' : 'buy');
+    // The button now names the next level under the same finger: it waits like a sheet just opened, and on a phone
+    // until the sheet is back from its peek (Gremlin v0.028 #3: a double tap bought two levels).
+    const peek = !rm() && !desktop() && selected === id;
+    sheetAt = sheetShownAfterBuy(performance.now(), peek ? PEEK_MS : 0);
     const prev = data;
     if (wasFirst) firstBought = id;
     // A new World: «Nueva sesión» pulses with «¡Juega en el Mundo 2!» (the start card brings it picked).
@@ -1183,15 +1189,16 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
     // The purchase is seen (B-9, the audit's «celebration behind the sheet»): on a phone the sheet sinks
     // until only 96 px peek out, the node pops and bursts in plain view, the Datos count down, the new
     // lines grow; at 900 ms the sheet comes back with the new level. Reduce motion: no peek, a fade.
-    const peek = !rm() && !desktop() && selected === id;
     if (peek) {
       sheet.classList.add('peek');
       window.clearTimeout(peekTimer);
       peekTimer = window.setTimeout(() => {
+        // Back on screen: stamped again when it really is (a slow phone runs this timer late).
+        sheetAt = Math.max(sheetAt, performance.now());
         sheet.classList.remove('peek');
         const lv = sheet.querySelector('.rt-chip.lv, .rt-chip.done') as HTMLElement | null;
         if (lv) pop(lv, 1.12);
-      }, DURATION.celebrate + 200);
+      }, PEEK_MS);
     }
     if (n && !rm()) {
       pop(n.tile, 1.18);

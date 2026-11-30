@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TREE_LAYOUT, TREE_NODES, treeStates, type TreeCtx } from '../../game/tree';
-import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nodeRect, openingCam, revealCam, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
+import { D, NODE_EXTENT, PHONE_Z_MIN, TAP_QUIET_MS, buyPressAllowed, buyableIds, nodeRect, openingCam, revealCam, sheetShownAfterBuy, tapAllowed, type Area, type Cam, freeTop, gateLabelAngle, LABEL_EDGE } from './camera';
 
 /** A 390 × 844 phone: the top bar and VELA take 150 px, the "Puedes comprar" strip 96 px. */
 const PHONE: Area = { left: 0, top: 150, right: 390, bottom: 844 - 96 };
@@ -170,5 +170,43 @@ describe('«Comprar» needs its sheet on screen first (QA-3 §2)', () => {
 
   it('nor right after the camera moved under it', () => {
     expect(buyPressAllowed(5000, 1000, 4900)).toBe(false);
+  });
+});
+
+// Gremlin v0.028 #3 (T03-doble-toque-comprar.png, e27-afterdouble.png): a double tap on «Comprar Más tiempo · 2» (a
+// finger that bounces) bought two levels, 2 + 3 = 5 Datos in under a second: the button became «· 3» under the finger.
+describe('one tap-burst on «Comprar» buys one level (Gremlin v0.028 #3)', () => {
+  const opened = 1000;
+  const press1 = opened + 900;
+  const bought = press1 + 60;
+  // One purchase = one buy: the button's press guard re-arms from the purchase like a fresh sheet.
+  const buys = (presses: number[], peekMs: number) => {
+    let shownAt = opened;
+    let n = 0;
+    for (const p of presses)
+      if (buyPressAllowed(p, shownAt, -Infinity)) {
+        n++;
+        shownAt = sheetShownAfterBuy(Math.max(p, bought), peekMs);
+      }
+    return n;
+  };
+
+  it('Gremlin #3: the second tap of a double tap does not buy a second level (phone peek or not)', () => {
+    for (const peek of [0, 900]) {
+      expect(buys([press1, press1 + 90], peek)).toBe(1);
+      // A slow phone handles the second tap before the first one's purchase ends: its finger came down earlier.
+      expect(buys([press1, press1 + 20], peek)).toBe(1);
+      expect(buys([press1, press1 + 150, press1 + 280], peek)).toBe(1);
+    }
+  });
+
+  it('a deliberate tap once the sheet is back buys the next level: three separate taps buy three levels', () => {
+    expect(buys([press1, bought + TAP_QUIET_MS + 50, bought + 2 * (TAP_QUIET_MS + 50)], 0)).toBe(3);
+    const peek = 900;
+    expect(buys([press1, bought + peek + TAP_QUIET_MS + 20, bought + 2 * (peek + TAP_QUIET_MS + 20)], peek)).toBe(3);
+  });
+
+  it('on a phone «Comprar» is away while the sheet peeks: a tap during the peek never buys', () => {
+    expect(buyPressAllowed(bought + 600, sheetShownAfterBuy(bought, 900), -Infinity)).toBe(false);
   });
 });
