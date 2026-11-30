@@ -107,13 +107,15 @@ describe('the pulse in the game (ADR-031)', () => {
 
   // Code review v0.027 #1: with the pause card up (or a sheet, or VELA's line) 600 taps in 60 s paid +1 050 Luz
   // while the clock stood still and the streak stayed full.
-  it('a paused dish pays no pulse: 600 taps in 60 s give no light and no streak, only the drop already there', () => {
+  it('VELA\'s line pays no pulse: 600 taps in 60 s give no light and no streak, only the drop already there', () => {
     const t = tapGame();
     run(t.g, 2, report(ONE), 0.5);
     const v0 = t.g.view();
     const drop = v0.drops!.find((d) => d.owner === 1)!.amount;
     expect(drop).toBeGreaterThan(0);
+    // main.ts: only the 'story' source holds the dish (t_collect asks for the drop).
     t.g.isPaused = true;
+    t.g.catchWhilePaused = true;
     let got = 0;
     for (let i = 0; i < 600; i++) {
       got += t.g.actions.pulse!(1);
@@ -128,7 +130,39 @@ describe('the pulse in the game (ADR-031)', () => {
     expect(v.streak?.hits ?? 0).toBe(0);
     expect(pulses(t.log)).toHaveLength(0);
     t.g.isPaused = false;
+    t.g.catchWhilePaused = false;
     expect(t.g.actions.pulse!(1)).toBeGreaterThan(0); // the finger works again
+  });
+
+  // Gremlin v0.028 #1: with the pause card open («En pausa · La placa y el reloj esperan») a tap on the creature's light
+  // bubble took it and Luz went 30 → 31. Tapping in pause pays nothing; the light waits in its drop.
+  it('the player\'s pause freezes the hand: no tap, sweep or pulse collects or pays, and the drop waits', () => {
+    const t = tapGame();
+    run(t.g, 2, report(ONE), 0.5);
+    const v0 = t.g.view();
+    const d0 = v0.drops!.find((d) => d.owner === 1)!;
+    expect(d0.amount).toBeGreaterThan(0);
+    t.g.isPaused = true; // the pause card (any source but VELA's line alone)
+    let got = 0;
+    for (let i = 0; i < 50; i++) {
+      got += t.g.actions.pulse!(1);
+      got += t.g.actions.pulseMany!([1]);
+      got += t.g.actions.collect!(d0.id);
+      got += t.g.actions.collectAt!(d0.x, d0.y, 10);
+      got += t.g.actions.collectPath!([{ x: d0.x - 10, y: d0.y }, { x: d0.x + 10, y: d0.y }], 10);
+      t.advance(0.1);
+      t.g.tick(0.1, report(ONE));
+    }
+    const v = t.g.view();
+    expect(got).toBe(0);
+    expect(v.essence).toBe(v0.essence);
+    expect(v.session!.essence).toBe(v0.session!.essence);
+    expect(v.drops!.find((d) => d.id === d0.id)?.amount).toBe(d0.amount); // light made is never lost
+    expect(v.streak?.hits ?? 0).toBe(0);
+    expect(pulses(t.log)).toHaveLength(0);
+    expect(t.log.get('lightCollected') ?? []).toHaveLength(0);
+    t.g.isPaused = false;
+    expect(t.g.actions.collect!(d0.id)).toBeGreaterThanOrEqual(d0.amount - 1e-9); // and comes when the game goes on
   });
 
   // Code review v0.027 #7: on a flooded dish (P = 0) the tap's drop flew to the counter on screen and stayed in the game.

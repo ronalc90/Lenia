@@ -2248,6 +2248,9 @@ class BiolumaUI implements UI {
     this.lastTapAt = performance.now();
     const scene = ov.tapScene();
     const route = routeTap('tap', px, py, scene, this.reach);
+    // Gremlin v0.028 #1: under the pause card the hand is frozen (the game collects and pays nothing): no bead drawn
+    // in, no glow, no ripple; the light waits in its drop. A creature's card still opens.
+    if (this.paused && route.kind !== 'card') return;
     if (route.kind !== 'pulse') this.closeCard();
     switch (route.kind) {
       case 'catch':
@@ -2476,6 +2479,7 @@ class BiolumaUI implements UI {
       // Without a guide (not wired), a drag from a swimmer is a sweep like any other.
       const scene = this.overlay.tapScene();
       if (!scene.collecting && !scene.pulsing) return null;
+      if (this.paused) return null; // Gremlin v0.028 #1: the pause card freezes the hand (see sessionTap)
       this.sweepN = 0;
       this.sweepMoteN = 0;
       this.sweepHits.reset();

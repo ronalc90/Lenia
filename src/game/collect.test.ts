@@ -107,11 +107,16 @@ describe('collected light: the drops (ADR-030)', () => {
     }
   });
 
-  it('collection works while the dish is paused', () => {
+  it('collection works while VELA\'s line holds the dish (t_collect), not under the player\'s pause', () => {
     const { g } = runningGame();
     run(g, 3, report(stable(1)), 0.5);
     g.isPaused = true;
     const waiting = g.view().drops![0].amount;
+    // Gremlin v0.028 #1: the pause card freezes the hand; the drop waits.
+    expect(g.actions.collect!(g.view().drops![0].id)).toBe(0);
+    expect(g.view().drops![0].amount).toBe(waiting);
+    // Only the 'story' source (main.ts): «¡Hizo luz! Tócala para recogerla.»
+    g.catchWhilePaused = true;
     expect(g.actions.collect!(g.view().drops![0].id)).toBeCloseTo(waiting, 9);
     run(g, 3, report(stable(1)), 0.5); // paused: nothing fills
     expect(g.view().drops![0]?.amount ?? 0).toBe(0);

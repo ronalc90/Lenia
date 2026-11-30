@@ -356,7 +356,8 @@ export interface Game {
   setTutorial(on: boolean): void;
   /**
    * (ADR-030 §2.8) The dish is paused only for VELA's line (main.ts: the 'story' source alone): the Spark she
-   * points at can still be caught. Any other pause keeps QA1 #9 (no aiming at a frozen spark).
+   * points at can still be caught, and the drop she asks for (t_collect) collected. Any other pause keeps QA1 #9 (no
+   * aiming at a frozen spark) and freezes the hand (Gremlin v0.028 #1: a tap collects and pays nothing).
    */
   catchWhilePaused: boolean;
   /**
@@ -814,11 +815,18 @@ export function createGame(deps: GameDeps, save?: string): Game {
   /**
    * The finger of a tap (a pulse, a drop hit, a glimmer): none while the dish is paused (the pause card, a sheet,
    * VELA's line). Code review v0.027 #1: with the clock stopped and the streak frozen, 600 taps in 60 s paid
-   * +1 050 Luz. A paused tap may still collect a drop that is already there (collect, pulseCreature), never more.
+   * +1 050 Luz. Under VELA's line alone a tap may still collect a drop that is already there, never more (handFrozen).
    */
   function tapFinger(): ReturnType<typeof fingerOf> {
     return paused ? null : fingerOf();
   }
+  /**
+   * Gremlin v0.028 #1: the player's own pause (the pause card), a sheet or a card freezes the hand: a tap collects
+   * nothing and pays nothing, and the light waits in its drop (light made is never lost). Only VELA's line holds the
+   * dish with the hand free (catchWhilePaused, main.ts: the 'story' source alone): the drop she asks for in t_collect
+   * still comes, with no hit of the streak (tapFinger), and the Spark she points at can be caught.
+   */
+  const handFrozen = (): boolean => paused && !catchWhilePaused;
   /** The dish's light for a pulse: production of stable creatures (buffs included); 0 on soup or a flooded dish. */
   function pulseLight(): number {
     if (overgrown) return 0;
@@ -853,13 +861,13 @@ export function createGame(deps: GameDeps, save?: string): Game {
   function pulseCreature(c: Creature): number {
     if (c.state !== 'stable') return 0;
     const f = tapFinger();
-    if (!f) return ownDrop(c); // a paused dish: the drop the finger drew in still comes, nothing else
+    if (!f) return ownDrop(c); // VELA's line: the drop the finger drew in still comes, nothing else (none if handFrozen)
     const r = registerHit(f.ps, { kind: 'pulse', P: pulseLight(), fx: f.pf, nowMs: now(), at: { x: c.x, y: c.y, owner: c.id }, R: s.calib.R, place: motePlace });
     // Nothing pays on this dish (a flooded one: P = 0), not even a hit; but the drop the finger drew in comes (code
     // review v0.027 #7: it flew to the counter on screen and stayed in the game).
     if (!r) return ownDrop(c);
     let got = 0;
-    const L = collectable();
+    const L = handCollectable();
     const d = L?.drops.find((q) => q.owner === c.id && q.amount > 0);
     const p = L && d ? collectDrop(L, d.id) : null;
     if (p) got += pocket([p], r.mult);
@@ -869,7 +877,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
   }
   /** Creature `c`'s own drop into the wallet, with no hit (the streak it finds, as a pipette's): 0 when it has none. */
   function ownDrop(c: Creature): number {
-    const L = collectable();
+    const L = handCollectable();
     const d = L?.drops.find((q) => q.owner === c.id && q.amount > 0);
     const p = L && d ? collectDrop(L, d.id) : null;
     return p ? pocket([p]) : 0;
@@ -909,6 +917,11 @@ export function createGame(deps: GameDeps, save?: string): Game {
   function collectable(): CollectState | null {
     const se = ses();
     return se && se.phase === 'running' ? lightState() : null;
+  }
+
+  /** The drops the hand (a tap, a sweep) can collect now: none while the hand is frozen (handFrozen). */
+  function handCollectable(): CollectState | null {
+    return handFrozen() ? null : collectable();
   }
 
   function toast(text: Text, kind: 'info' | 'good' | 'warn' | 'bad' = 'info'): void {
@@ -3738,7 +3751,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
     },
 
     collect(dropId) {
-      const L = collectable();
+      const L = handCollectable();
       if (!L || !Number.isFinite(dropId)) return 0;
       const owner = L.drops.find((d) => d.id === dropId)?.owner ?? null;
       const p = collectDrop(L, dropId);
@@ -3749,7 +3762,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
     },
 
     collectAt(x, y, rCells) {
-      const L = collectable();
+      const L = handCollectable();
       if (!L || !Number.isFinite(x) || !Number.isFinite(y)) return 0;
       const r = Number.isFinite(rCells) && rCells > 0 ? rCells : 0;
       const ps = collectAtDrops(L, x, y, r, bodies(), gdist);
@@ -3759,7 +3772,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
     },
 
     collectPath(pts, rCells) {
-      const L = collectable();
+      const L = handCollectable();
       if (!L || !Array.isArray(pts)) return 0;
       const r = Number.isFinite(rCells) && rCells > 0 ? rCells : 0;
       return pocket(collectPathDrops(L, pts.slice(0, 256), r, bodies()));
