@@ -44,7 +44,7 @@ import { BestiaryPanel } from './panel-bestiary';
 import { openLeaderboard } from './leaderboard';
 import type { LeaderboardClient } from './leaderboard-types';
 import { createSplash, type Splash } from './splash';
-import { Toasts } from './toasts';
+import { Toasts, toastWideTop } from './toasts';
 import { SESSION_UI } from '../game/treeText';
 import { MOMENT_MIN_RUN_SECONDS, MOTES_FROM_SESSION, SAVE_STREAK_HITS, SESSION_SIM_PACE, SESSION_TOAST_MAX_MS, SIM_STEPS_PER_SEC, SWEEP_REHIT_S } from '../game/cycleBalance';
 import { safeSowSpot } from './sowHint';
@@ -1517,10 +1517,13 @@ class BiolumaUI implements UI {
         toast = `${Math.max(52, Math.round(this.objEl.offsetTop + this.objEl.offsetHeight + 6))}px`;
       }
     }
-    if (v + toast !== this.topInset) {
-      this.topInset = v + toast;
+    // A toast too long for the slot between the dish's top corner buttons goes across the dish, under them (Gremlin 2 #5).
+    const wide = `${toastWideTop(parseInt(toast, 10), this.cornerFabsBottom())}px`;
+    if (v + toast + wide !== this.topInset) {
+      this.topInset = v + toast + wide;
       document.documentElement.style.setProperty('--sty-top', v);
       this.dish.style.setProperty('--toast-top', toast);
+      this.dish.style.setProperty('--toast-top-wide', wide);
     }
     // The dock's band: the start card keeps «¡Empezar!» above it, off the Árbol tab (QA-3 §2).
     const dockH = this.dock.offsetHeight;
@@ -1528,6 +1531,14 @@ class BiolumaUI implements UI {
       this.dockH = dockH;
       document.documentElement.style.setProperty('--bl-dock-h', `${dockH}px`);
     }
+  }
+
+  /** Where the dish's buttons in its top corners end (dish px): Pausa, Limpiar placa and, when shown, Velocidad, Centrar. */
+  private cornerFabsBottom(): number {
+    const half = this.dish.clientHeight / 2;
+    let b = 0;
+    for (const f of [this.fabPause, this.fabSpeed, this.fabClean, this.fabCentre]) if (!f.hidden && f.offsetHeight > 0 && f.offsetTop < half) b = Math.max(b, f.offsetTop + f.offsetHeight);
+    return b;
   }
 
   private applyObjective(text: string | null): void {

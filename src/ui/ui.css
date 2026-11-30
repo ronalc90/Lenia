@@ -658,9 +658,6 @@
   height: 18px;
 }
 .toast .tt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   min-width: 0;
 }
 .toast.k-info .icw {
@@ -3872,14 +3869,18 @@
     display: none;
   }
 }
-/* Toasts: readable, two lines rather than an ellipsis. */
+/* Toasts: their text is never cut, at any width or font size (Gremlin 2 #5: «New note i…» at 320 px). One too long for
+   two lines between the dish's corner buttons takes the dish's width under them (toasts.ts fit, .toasts.wide). */
 .toast .tt {
   font-size: var(--bl-fs-small);
+  line-height: 1.3;
   white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bl-dish .toasts.wide {
+  top: var(--toast-top-wide, var(--toast-top, 52px));
+  max-width: calc(100% - 32px);
 }
 /* Creature card: grows with its text instead of clipping it (QA2 H-11). */
 .ccard {

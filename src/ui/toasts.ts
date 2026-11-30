@@ -29,6 +29,25 @@ export interface ToastGesture {
   onAction: boolean;
 }
 
+/**
+ * The most lines a toast keeps in its slot between the dish's top corner buttons (Pausa, Limpiar placa): a text that
+ * needs more there takes the dish's whole width, under those buttons (Gremlin 2 #5: on a 320-px phone the slot is
+ * 184 px wide and «New note in the Journal» needed four lines). Its text is never cut (ui.css .toast .tt).
+ */
+export const TOAST_NARROW_LINES = 2;
+/** Air between a toast and what is above it (the objective, the corner buttons), px: publishTopInset's 6 px. */
+export const TOAST_GAP = 6;
+
+/** Does a toast whose text is `textHeight` px tall in the narrow slot (lines of `lineHeight` px) need the wide one? */
+export function toastWide(textHeight: number, lineHeight: number): boolean {
+  return lineHeight > 0 && textHeight > lineHeight * TOAST_NARROW_LINES + 1;
+}
+
+/** Where a wide toast starts (dish px): under the objective as every toast (`toastTop`) and under the corner buttons. */
+export function toastWideTop(toastTop: number, cornerBottom: number): number {
+  return Math.max(toastTop, cornerBottom + TOAST_GAP);
+}
+
 /** A finger that moves farther than this is not a tap. */
 const TAP_SLOP_PX = 10;
 /** An upward swipe this long dismisses. */
@@ -100,6 +119,7 @@ export class Toasts {
         const tt = this.current.querySelector('.tt');
         if (tt) tt.textContent = item.text;
         this.current.dataset.text = item.text;
+        this.fit(this.current);
       }
       return;
     }
@@ -161,6 +181,7 @@ export class Toasts {
     this.el.textContent = '';
     this.el.appendChild(el);
     this.current = el;
+    this.fit(el);
     const rm = reduceMotion();
     if (typeof el.animate === 'function') {
       el.animate(rm ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'translateY(0)' }], {
@@ -170,6 +191,17 @@ export class Toasts {
       // The time left, as a line that empties (linear: it is a clock, not a movement).
       life.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, easing: 'linear', fill: 'forwards' });
     }
+  }
+
+  /**
+   * The toast in its slot between the dish's top corner buttons, or, when its text needs more than TOAST_NARROW_LINES
+   * lines there, across the dish under them (ui.css .toasts.wide, --toast-top-wide): never cut (Gremlin 2 #5).
+   */
+  private fit(el: HTMLElement): void {
+    this.el.classList.remove('wide');
+    const tt = el.querySelector('.tt');
+    if (!(tt instanceof HTMLElement) || typeof getComputedStyle !== 'function') return;
+    if (toastWide(tt.getBoundingClientRect().height, parseFloat(getComputedStyle(tt).lineHeight))) this.el.classList.add('wide');
   }
 
   /** A tap or a swipe on the toast on screen. */

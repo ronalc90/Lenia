@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOAST_CALM_MS, TOAST_READ_MS, TOAST_SETTLE_MS, toastGestureResult, toastMayEnter, toastYieldAction, toastYields } from './toasts';
+import { TOAST_CALM_MS, TOAST_GAP, TOAST_READ_MS, TOAST_SETTLE_MS, toastGestureResult, toastMayEnter, toastWide, toastWideTop, toastYieldAction, toastYields } from './toasts';
 
 describe('toasts close when tapped (owner bug B-10.4)', () => {
   it('a tap on a toast without an action closes it', () => {
@@ -55,5 +55,46 @@ describe('toasts never bounce in and out (owner: «los mensajes rebotan y no par
     expect(toastMayEnter(false, 1000, -Infinity, 1000 - TOAST_SETTLE_MS + 1)).toBe(false);
     expect(toastMayEnter(false, 1000, -Infinity, 1000 - TOAST_SETTLE_MS)).toBe(true);
     expect(toastMayEnter(true, 1000, -Infinity, 1000)).toBe(true);
+  });
+});
+
+const fsMod = (await import('node:' + 'fs')) as unknown as { readFileSync(p: string, enc: 'utf8'): string };
+const css = fsMod.readFileSync(new URL('./ui.css', import.meta.url).pathname, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+// Gremlin 2 #5 (T-aviso-cortado-320-en.png): on a 320-px phone the toast between the dish's top corner buttons was
+// 184 px wide and clamped to two lines: «New note i…», «Nueva nota en la…»; with a large system font also «Logro: Primera
+// semilla». A toast never clips its text: one that needs more lines there takes the dish's width, under the buttons.
+describe('a toast never clips its text (Gremlin 2 #5)', () => {
+  it('a text that fits in two lines between the corner buttons stays there', () => {
+    expect(toastWide(18, 18)).toBe(false);
+    expect(toastWide(36.4, 18.2)).toBe(false);
+  });
+
+  it('one that needs three or four lines there takes the dish\'s width', () => {
+    expect(toastWide(54.6, 18.2)).toBe(true);
+    expect(toastWide(76, 19)).toBe(true);
+  });
+
+  it('the wide toast goes under the corner buttons, and never above the objective', () => {
+    expect(toastWideTop(52, 58)).toBe(58 + TOAST_GAP);
+    expect(toastWideTop(52, 114)).toBe(114 + TOAST_GAP);
+    expect(toastWideTop(96, 58)).toBe(96);
+  });
+
+  const rules = (sel: string) => css.split(sel + ' {').slice(1).map((r) => r.slice(0, r.indexOf('}')));
+
+  it('its text is never cut: no line clamp, no ellipsis, long words break', () => {
+    const tt = rules('.toast .tt');
+    expect(tt.length).toBeGreaterThan(0);
+    for (const r of tt) {
+      expect(r).not.toMatch(/line-clamp|text-overflow:\s*ellipsis|overflow:\s*hidden|white-space:\s*nowrap/);
+    }
+    expect(tt.join(';')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('the wide toast has the dish\'s width under its corner buttons', () => {
+    const wide = rules('.bl-dish .toasts.wide').join(';');
+    expect(wide).toMatch(/top:\s*var\(--toast-top-wide/);
+    expect(wide).toMatch(/max-width:\s*calc\(100% - /);
   });
 });
