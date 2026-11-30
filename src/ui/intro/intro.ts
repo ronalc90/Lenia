@@ -19,6 +19,7 @@ import { drawBataCard, getPlayerLook, PLAYER_LOOK_IDS, PLAYER_LOOK_NAMES, setPla
 import { restartClass } from '../art/motion';
 import { Portrait } from '../art/portraits';
 import { loadPhoto } from '../art/photos';
+import { inertBehind } from './inertBehind';
 import { OwnPress } from './ownPress';
 import { INTRO_PHOTOS, paintScene, releaseSceneLayers } from './scenes';
 
@@ -132,6 +133,8 @@ export function createIntro(root: HTMLElement, opts: IntroOptions): Intro {
   copy.append(kicker, lines, picker, nav);
   overlay.append(art, copy, top);
   root.append(overlay);
+  // The game behind it is inert while it is open: Tab stays on its buttons (Gremlin 2, keyboard focus).
+  const restoreInert = inertBehind(overlay, document.body);
 
   // ── look picker ──
   const lookBtns: { id: PlayerLookId; btn: HTMLButtonElement; cv: HTMLCanvasElement }[] = PLAYER_LOOK_IDS.map((id) => {
@@ -239,6 +242,8 @@ export function createIntro(root: HTMLElement, opts: IntroOptions): Intro {
     opts.onSound?.('done');
     cancelAnimationFrame(raf);
     document.removeEventListener('keydown', onKey, true);
+    // The game takes the keyboard back at once, while the intro fades out (the tutorial starts in onDone).
+    restoreInert();
     releaseSceneLayers();
     overlay.classList.add('out');
     const r: IntroResult = { skipped, look, panel: index };
@@ -272,6 +277,7 @@ export function createIntro(root: HTMLElement, opts: IntroOptions): Intro {
       open = false;
       cancelAnimationFrame(raf);
       document.removeEventListener('keydown', onKey, true);
+      restoreInert();
       releaseSceneLayers();
       overlay.remove();
     },
