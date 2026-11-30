@@ -155,6 +155,15 @@ export function boxTopSpot(
 }
 
 /**
+ * The name plate in pieces: its words, each set whole on screen (white-space: nowrap), and the spaces between them,
+ * the only places it may break (Gremlin v0.029 #6: at 320 px «VELA · MC-7» broke after the hyphen, «MC-» over «7»).
+ * Joined, the pieces are the name again.
+ */
+export function plateWords(name: string): string[] {
+  return name.split(/(\s+)/).filter((p) => p !== '');
+}
+
+/**
  * Does «Saltar» skip the WHOLE tutorial here (two taps) rather than this one scene? On VELA's first line; and on every
  * tutorial box when that line was never watched (v0.028: a player who sowed before it could play lost its button, and
  * story.ts counts it done unwatched). An archive replay only skips itself.

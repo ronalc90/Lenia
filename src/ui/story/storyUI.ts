@@ -22,7 +22,7 @@ import { Cinematic } from './cinematic';
 import { HintLayer } from './hints';
 import { Portrait } from './portraits';
 import { Spotlight, type Rect } from './spotlight';
-import { boxOnTop, boxTopSpot, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box, type TopSpot } from './dock';
+import { boxOnTop, boxTopSpot, plateWords, sceneShowing, skipLabel, skipsTutorial, storyLook, type Box, type TopSpot } from './dock';
 import { visibleShare, VISIBLE_SHARE } from './occlusion';
 import { DURATION, EASING } from '../art/motion';
 import { S, tr } from './strings';
@@ -193,11 +193,26 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
     // A new speaker: the portrait fades in (no pop: people and instruments do not bounce, §6.4).
     if (changed && !rm() && typeof portraitWrap.animate === 'function')
       portraitWrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION.quick, easing: EASING.standard });
-    nameText.textContent = tr(l.name, L());
+    setName(tr(l.name, L()));
     if (l.who === 'albor' && !l.live) nameEl.prepend(recDot);
     else recDot.remove();
     renderText();
     revealFor(l.target);
+  }
+
+  /** The name plate breaks only between its words, never inside «MC-7» (dock.ts plateWords, Gremlin v0.029 #6). */
+  function setName(name: string): void {
+    nameText.textContent = '';
+    for (const p of plateWords(name)) {
+      if (!p.trim()) {
+        nameText.append(p);
+        continue;
+      }
+      const w = document.createElement('span');
+      w.className = 'nw';
+      w.textContent = p;
+      nameText.append(w);
+    }
   }
 
   function renderText(): void {
@@ -899,7 +914,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
         const keep = typed >= fullText.length;
         fullText = display(line);
         typed = keep ? fullText.length : Math.min(typed, fullText.length);
-        nameText.textContent = tr(line.name, L());
+        setName(tr(line.name, L()));
         lastShown = -1;
         renderText();
       }

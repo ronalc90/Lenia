@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOX_MIN_W, boxOnTop, boxTopClear, boxTopSpot, endsWithTree, KEEP_CLEAR_GAP, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
+import { BOX_MIN_W, boxOnTop, boxTopClear, boxTopSpot, endsWithTree, KEEP_CLEAR_GAP, plateWords, sceneShowing, skipLabel, skipsTutorial, storyHold, storyLook } from './dock';
 
 describe('VELA docks over a sheet without dimming it (owner bug B-10.2)', () => {
   it('docked: no dim, no scrim, no spotlight behind the sheet', () => {
@@ -225,5 +225,19 @@ describe('VELA\'s box never covers the dish\'s corner buttons in landscape, nor 
     expect(storyHold('t_intro', { treeOpen: false, cardOpen: false, paused: false })).toBeNull();
     // The Tree covers the dish and its pause card: its own scenes still dock there.
     expect(storyHold('t_tree', { treeOpen: true, cardOpen: false, paused: true })).toBe('dock');
+  });
+});
+
+// Gremlin v0.029 #6 (T-vela-mc7-partido-320.png): on a 320-px phone the name plate broke inside its code, «VELA · MC-»
+// over a lone «7» (in English and in Spanish); with a big system font, «VELA ·» over «MC-7».
+describe('VELA\'s name plate never breaks inside a word (Gremlin v0.029 #6)', () => {
+  it('Gremlin #6: «VELA · MC-7» can only break at its spaces: «MC-7» is one piece', () => {
+    expect(plateWords('VELA · MC-7')).toEqual(['VELA', ' ', '·', ' ', 'MC-7']);
+    expect(plateWords('VELA · MC-7').filter((p) => p.trim()).every((p) => !/\s/.test(p))).toBe(true);
+  });
+
+  it('the plate reads the same: the pieces put back together are the name, for every speaker', () => {
+    for (const n of ['VELA · MC-7', 'Albor · cinta', 'Albor · tape', 'Comité', 'El Coro', '· · ·', 'Dra. Albor', 'Tú', ''])
+      expect(plateWords(n).join('')).toBe(n);
   });
 });

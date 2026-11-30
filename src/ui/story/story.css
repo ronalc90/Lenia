@@ -81,6 +81,8 @@
     transform var(--bl-t-sheet) var(--sty-ease),
     border-color var(--bl-t-sheet);
   touch-action: manipulation;
+  /* Its own width picks the «Saltar» label (below): a box narrowed in landscape is narrow too (Gremlin v0.029 #2). */
+  container: sty-box / inline-size;
 }
 /* One layer at a time (QA4 F-01): a scene waiting behind the summary, the start card or the Tree. */
 .sty.sty-held .sty-box,
@@ -115,12 +117,21 @@
   align-items: center;
   gap: 8px;
   min-height: 22px;
-  margin-right: 70px;
+  /*
+   * The plate stops where «Saltar ›» starts (Gremlin v0.029 #6: at 320 px it was 1 px short and «VELA · MC-7» broke):
+   * the label, 4.1 em of the plate's size (measured), plus its two 8-px paddings, less the 12 px of the box's own
+   * padding it stands in. In em, it holds with a large system font too.
+   */
+  margin-right: calc(4.2em + 4px);
   /* The name plate (§6.10): Mono 13 px, tracking 0.12 em, in the pilot lamp's 3200 K. */
   font: 700 var(--bl-fs-caption) / 1 var(--sty-mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--bl-lamp-3200, #ffb87b);
+}
+/* Its words stay whole: it breaks only between them, never inside «MC-7» (dock.ts plateWords). */
+.sty-name .nw {
+  white-space: nowrap;
 }
 .sty-name .rec {
   width: 7px;
@@ -219,7 +230,7 @@
   right: 2px;
   min-width: 48px;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: var(--bl-r-md);
   background: transparent;
@@ -229,14 +240,25 @@
   cursor: pointer;
   pointer-events: auto;
 }
-/* QA-4 N15: «Saltar tutorial ›» needs its room next to the name plate; a narrow box says «Saltar ›». */
+/*
+ * QA-4 N15: «Saltar tutorial ›» (8.5 em of the plate, measured) needs its room next to the name plate; a narrow box
+ * says «Saltar ›». Narrow is the box's own width: a 420-px box (a 440-px phone), whose text column (the container's
+ * content box, beside the portrait) is 292 px = 18.25 em; sooner with a large system font.
+ */
 .sty-skip .sk-short {
   display: none;
 }
 .sty-box:has(.sty-skip.long) .sty-name {
-  margin-right: 150px;
+  margin-right: calc(8.5em + 4px);
 }
-@media (max-width: 440px) {
+/*
+ * The second tap's «¿Seguro? Toca otra vez ›» (13.7 em) / «¿Seguro? ›» (5.9 em) is wider: for its 3 s the plate makes
+ * room for it, between its words, and the button stays where the first tap found it.
+ */
+.sty-box:has(.sty-skip.armed) .sty-name {
+  margin-right: calc(13.8em + 4px);
+}
+@container sty-box (max-width: 18.25em) {
   .sty-skip.long .sk-long {
     display: none;
   }
@@ -244,7 +266,10 @@
     display: inline;
   }
   .sty-box:has(.sty-skip.long) .sty-name {
-    margin-right: 70px;
+    margin-right: calc(4.2em + 4px);
+  }
+  .sty-box:has(.sty-skip.armed) .sty-name {
+    margin-right: calc(6em + 4px);
   }
 }
 .sty-skip:hover,
