@@ -3,6 +3,7 @@ import type { GameView } from '../core/types';
 import { TEXT } from '../game/content';
 import { NODE_TEXT } from '../game/treeText';
 import { creature, makeView } from '../story/testUtil';
+import { meterRoomText } from './seed-price';
 import { sowModel, sowRequest } from './sowButton';
 import { SOW_KEEP_R, sowClearance } from './sowHint';
 
@@ -84,6 +85,28 @@ describe('the Sembrar button (ADR-031, docs/MECANICAS.md §3.1)', () => {
     expect(sowModel(sessionView({ sowSpot: null, charges: { free: 2, guaranteed: 0 } })).state).toBe('full');
     // A view without the field (an older game) keeps the button as it was.
     expect(sowModel(sessionView()).state).toBe('ready');
+  });
+
+  // Gremlin v0.028 #2: «Sembrar · Sin sitio» under «Caben 2 más»: the room line said the count, the button the spot.
+  it('the room line over the button says «Sin sitio» exactly when the button does', () => {
+    const slots = { free: 4, used: 1, over: 0 };
+    const cases: Partial<GameView>[] = [{ sowSpot: null }, { sowSpot: { x: 90, y: 100 } }, {}, { sowSpot: null, charges: { free: 2, guaranteed: 0 } }];
+    for (const over of cases) {
+      const m = sowModel(sessionView(over));
+      const line = { es: meterRoomText(slots, 'es', true, m.noSpot), en: meterRoomText(slots, 'en', true, m.noSpot) };
+      if (m.sub === TEXT.sowNoRoom) {
+        expect(m.noSpot).toBe(true);
+        expect(line).toEqual({ es: 'Sin sitio seguro ahora', en: 'No safe spot right now' });
+      } else {
+        expect(m.noSpot).toBe(false);
+        expect(line).toEqual({ es: 'Caben 3 más', en: '3 more' });
+      }
+      expect(line.es).not.toMatch(m.noSpot ? /Caben? \d+ más/ : /Sin sitio/);
+    }
+    // A full dish keeps its own words on both («Llena (4 de 4)» / «Borra una con la goma para sembrar»).
+    const full = sowModel(sessionView({ sowSpot: null, seedPrice: { base: 4, alive: 4, crowdMult: 1, freeSlots: 4, used: 4, satMult: 1, bigMult: 2.25, freeSeeds: 0, capacity: 4, full: true } }));
+    expect(full.noSpot).toBe(false);
+    expect(meterRoomText({ free: 4, used: 4, over: 0 }, 'es', true, full.noSpot)).toBe('Borra una con la goma para sembrar');
   });
 
   it('three failures light the sure-seed ring after the second', () => {

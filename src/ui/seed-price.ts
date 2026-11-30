@@ -18,6 +18,7 @@ import { NODE_TEXT, SESSION_UI } from '../game/treeText';
 import { moIcon } from './moments/icons';
 import { PriceTicker, type PriceExplain, type PriceReason, type PriceRowView, type PriceTermView } from './moments/price';
 import { fmt, fmtMult } from './format';
+import { sowModel } from './sowButton';
 
 /** What the game may send (fields beyond the base can disappear when a rule is removed). */
 export type SeedPriceParts = Pick<SeedPriceView, 'base'> & Partial<Omit<SeedPriceView, 'base'>>;
@@ -37,6 +38,8 @@ const T = {
   // «Placa llena (4 de 4)»: «· caben 4» read as «4 more fit» (QA-CLARIDAD-2 C6).
   roomFull: { es: 'Placa llena ({n} de {n})', en: 'Dish full ({n} of {n})' },
   roomOver: { es: '{n} de más', en: '{n} too many' },
+  // Gremlin v0.028 #2: room by the count, no safe spot now: what the Sembrar button under it says («Sin sitio»).
+  roomNoSpot: { es: 'Sin sitio seguro ahora', en: 'No safe spot right now' },
   // The pill's short room words.
   pill1: { es: 'Cabe 1 más', en: '1 more' },
   pillN: { es: 'Caben {n} más', en: '{n} more' },
@@ -118,10 +121,12 @@ export function pillRoomText(s: { free: number; used: number; over: number }, la
 
 /**
  * The room line over the Sembrar button (`sow`: the button is there and already says «Llena (3 de 3)»): when full,
- * what to do instead (QA-4 pulido 1 and N1); otherwise the pill's words.
+ * what to do instead (QA-4 pulido 1 and N1); otherwise the pill's words. `noSpot` (Gremlin v0.028 #2): the button
+ * says «Sin sitio» (room by the count, no safe spot now): the line says so too, never «Caben 2 más».
  */
-export function meterRoomText(s: { free: number; used: number; over: number }, lang: Lang, sow: boolean): string {
+export function meterRoomText(s: { free: number; used: number; over: number }, lang: Lang, sow: boolean, noSpot = false): string {
   if (sow && s.over <= 0 && s.free - s.used <= 0) return tr(T.fullErase, lang);
+  if (sow && noSpot && s.over <= 0) return tr(T.roomNoSpot, lang);
   return pillRoomText(s, lang);
 }
 
@@ -261,17 +266,20 @@ export function createSeedMeter(lang: () => Lang): SeedMeter {
       const p = v.seedPrice as SeedPriceParts | undefined;
       const slots = p ? slotsOf(p) : null;
       const L = lang();
-      const key = slots ? `${slots.free}|${slots.used}|${L}|${v.cycle}` : '';
+      const sow = v.cycle === 'sessions';
+      // The same answer as the Sembrar button under it (one source: GameView.sowSpot through sowModel).
+      const noSpot = sow && sowModel(v).noSpot;
+      const key = slots ? `${slots.free}|${slots.used}|${L}|${v.cycle}|${noSpot ? 1 : 0}` : '';
       if (key !== dotsKey) {
         dotsKey = key;
         dots.hidden = !slots;
         el.classList.toggle('over', !!slots && slots.over > 0);
         if (slots) {
           const left = Math.max(0, slots.free - slots.used);
-          const words = meterRoomText(slots, L, v.cycle === 'sessions');
+          const words = meterRoomText(slots, L, sow, noSpot);
           dots.innerHTML = `${moIcon('creatures', 14)}<span>${words}</span>`;
-          dots.classList.toggle('full', left === 0 || slots.over > 0);
-          el.setAttribute('aria-label', roomText(slots, L));
+          dots.classList.toggle('full', left === 0 || slots.over > 0 || noSpot);
+          el.setAttribute('aria-label', noSpot && slots.over <= 0 && left > 0 ? words : roomText(slots, L));
         } else {
           dots.innerHTML = '';
           el.removeAttribute('aria-label');

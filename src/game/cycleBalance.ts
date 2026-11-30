@@ -328,6 +328,13 @@ export const SEED_PRICE_STEP_MAX = 3;
  * Ø192 — more swimmers only collide more. Ø224 (GPU only) by area. Was [5, 7, 9, 12, 15] on a Ø96 base. [measured]
  */
 export const DISH_CAPACITY = [3, 4, 5, 7];
+/**
+ * The Sembrar button's room opens again only once a safe spot has kept its room this long in a row (it closes at
+ * once: never a seed inside the margin). Gremlin v0.028 #2: a swimmer crossing the only free spot of a Ø128 dish
+ * flipped «Sin sitio» ⇄ «4 de luz» every 2–5 s. 1,5 s ≈ one SEED_PATH_LOOKAHEAD_STEPS window (60 steps) at the
+ * session pace (45 steps/s): a spot has to stay clear of a swimmer's whole look-ahead once. [QA; design]
+ */
+export const SOW_ROOM_SETTLE_S = 1.5;
 /** Guardería: extra seeds that may be forming at once, on top of balance SEED_NURSERY_MAX. [owner: pure gain] */
 export const NURSERY_TREE_BONUS = 2;
 /** Sin apretujones: extra room per level ("caben más juntas"). [owner: pure gain] */

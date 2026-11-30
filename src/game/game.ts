@@ -465,6 +465,11 @@ export function createGame(deps: GameDeps, save?: string): Game {
   const warned = new Map<string, { a: number; b: number; until: number; steered: boolean }>();
   /** (ADR-031) The Sembrar button's spot, recomputed only when the dish changes (view() runs every frame). */
   let sowCache: { key: string; spot: { x: number; y: number } | null } | null = null;
+  /**
+   * Gremlin v0.028 #2: the Sembrar button's room as the view shows it and a tap obeys it (sowRoomTick): `open` once a
+   * safe spot has had room for SOW_ROOM_SETTLE_S in a row (`settled` counts it), closed at once when none has.
+   */
+  let sowRoom = { open: true, settled: 0 };
   /** State of each creature in the previous report (a 'died' creature that was exploded dissolved). */
   let lastStates = new Map<number, Creature['state']>();
   /** Where every body was in the previous report, outline radius included (accident causes, ADR-030). */
@@ -1029,11 +1034,17 @@ export function createGame(deps: GameDeps, save?: string): Game {
     // Once its species is in the Bestiary, a world now and then grows one of its look-alike forms
     // (a "variante": a few Datos and a note on the card, never a new species; docs/ESPECIES.md).
     const variants = WORLD_BY_ID[worldNow()].variants ?? [];
-    if (!guaranteed && variants.length && s.species.some((x) => x.catalogCode && lookalikeOf(x.catalogCode) === code)) {
+    if (!guaranteed && variantsOpen(code)) {
       if (rng() < C.VARIANT_SPORE_CHANCE) code = variants[Math.floor(rng() * variants.length) % variants.length];
     }
     const e = catalogByCode(code);
     return e ? scaledTemplate(e, s.calib.R) : null;
+  }
+
+  /** A seed of this world's species `code` may grow into one of its look-alike forms: once `code` is in the Bestiary. */
+  function variantsOpen(code: string): boolean {
+    const variants = WORLD_BY_ID[worldNow()].variants ?? [];
+    return variants.length > 0 && s.species.some((x) => !!x.catalogCode && lookalikeOf(x.catalogCode) === code);
   }
 
   /** How long (s) a planted spot stays remembered: shorter in the fast session runs (RITMO §4.3). */
@@ -1328,12 +1339,17 @@ export function createGame(deps: GameDeps, save?: string): Game {
 
   // ── The Sembrar button (ADR-031): the safest spot, never refused for spacing while one has room ──
 
-  /** Body radius the button plans for: a spore, or the biggest template of this world (its seeds are templates). */
+  /**
+   * Body radius the button plans for: a spore, or the biggest template this world's next seed can get (its seeds are
+   * templates). Gremlin v0.028 #2: its look-alike forms only once they can be sown (worldTemplate, variantsOpen): the
+   * classic world's O4i (16.5 cells at R 13) left a new player's Ø128 dish no spot at all beside one body.
+   */
   function sowBodyR(big = false): number {
     const R = s.calib.R;
     let r = R * B.SEED_RADIUS * (big ? B.SEED_BIG_RADIUS : 1);
     const w = WORLD_BY_ID[worldNow()];
-    for (const code of [...w.species, ...(w.variants ?? [])]) {
+    const codes = w.species.some(variantsOpen) ? [...w.species, ...(w.variants ?? [])] : w.species;
+    for (const code of codes) {
       const e = catalogByCode(code);
       if (e) {
         const t = scaledTemplate(e, R);
@@ -1394,14 +1410,33 @@ export function createGame(deps: GameDeps, save?: string): Game {
     return (hasNear ? fit : null) ?? best;
   }
 
-  /** Where the Sembrar button would sow a normal seed now (GameView.sowSpot): null when the dish is full or has no safe spot. */
+  /**
+   * Where the Sembrar button would sow a normal seed now (GameView.sowSpot): null when the dish is full, has no safe
+   * spot, or its room has not settled yet (sowRoom). The button, the room meter and a tap all read this one answer.
+   */
   function sowSpotNow(): { x: number; y: number } | null {
-    return !sessions || dishFull() ? null : roomySpot();
+    return !sessions || dishFull() || !sowRoom.open ? null : roomySpot();
+  }
+
+  /**
+   * Gremlin v0.028 #2: «Sembrar · Sin sitio» ⇄ «4 de luz» every 2–5 s as a swimmer crossed the only free spot. The room
+   * closes as soon as no spot has room (never a seed inside the margin) and opens again only once a spot has kept its
+   * room for SOW_ROOM_SETTLE_S of play in a row. Runs with the dish (not while paused).
+   */
+  function sowRoomTick(dt: number): void {
+    if (!sessions || roomySpot() === null) {
+      sowRoom.open = false;
+      sowRoom.settled = 0;
+      return;
+    }
+    if (sowRoom.open) return;
+    sowRoom.settled += dt;
+    if (sowRoom.settled >= C.SOW_ROOM_SETTLE_S) sowRoom.open = true;
   }
 
   /** The safest spot with room for the button's seed, the dish's count aside (null: no spot has room). */
   function roomySpot(): { x: number; y: number } | null {
-    const key = `${reportStep}|${recentSeeds.length}|${creatures.length}|${dish ? `${dish.cx},${dish.cy},${dish.radius}` : `${grid.w}x${grid.h}`}|${s.calib.R}|${worldNow()}`;
+    const key = `${reportStep}|${recentSeeds.length}|${creatures.length}|${dish ? `${dish.cx},${dish.cy},${dish.radius}` : `${grid.w}x${grid.h}`}|${s.calib.R}|${worldNow()}|${s.species.length}`;
     if (sowCache?.key !== key) sowCache = { key, spot: safeSpot(sowBodyR()) };
     return sowCache.spot ? { ...sowCache.spot } : null;
   }
@@ -2487,6 +2522,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
     recentSeeds = [];
     ledger = [];
     sowCache = null;
+    sowRoom = { open: true, settled: 0 };
     erased.clear();
     eraseMarks = [];
     warned.clear();
@@ -3433,9 +3469,12 @@ export function createGame(deps: GameDeps, save?: string): Game {
     let spot: { x: number; y: number } | null;
     if (button) {
       const planR = sowBodyR(big);
-      // The spot the button showed (GameView.sowSpot), whenever this seed fits the body it planned for.
-      spot = !at && !big && bodyR <= planR ? sowSpotNow() : safeSpot(Math.max(bodyR, planR), at);
-      spot ??= clearSpotNear(x, y, bodyR);
+      // The spot the button showed (GameView.sowSpot), whenever this seed fits the body it planned for. Gremlin v0.028
+      // #2: while the button reads «Sin sitio» (sowRoom not open) nothing is sown, whatever the gesture.
+      if (sowRoom.open) {
+        spot = !at && !big && bodyR <= planR ? sowSpotNow() : safeSpot(Math.max(bodyR, planR), at);
+        spot ??= clearSpotNear(x, y, bodyR);
+      } else spot = null;
       if (!spot) {
         // No spot has room (a crowded dish under its count): refused for free, never stamped inside the margin.
         bus.emit('seedBlocked', { x, y, reason: 'full', crowded: true });
@@ -3881,6 +3920,7 @@ export function createGame(deps: GameDeps, save?: string): Game {
     }
     if (report) processReport(report);
     if (paused) return;
+    sowRoomTick(dt);
     // The tutorial's clock never waits forever (a story that never closes its line).
     const held = ses();
     if (held?.hold && held.phase === 'ready') {

@@ -32,6 +32,18 @@ function sowingGame(seed = 1) {
   return { g, ...rec };
 }
 
+/** A new player's session on the first dish, Ø128 on the medium grid (core/dish DISH_DIAMETERS), its clock running. */
+function smallDish() {
+  const rec = recordingBus();
+  const g = createGame({ bus: rec.bus, rng: seededRng(3), cycle: 'sessions', grid: { w: 232, h: 232 } });
+  g.setDish({ cx: 116, cy: 116, radius: 64 });
+  g.actions.startClock!();
+  g.tick(0.1, report([]));
+  st(g).charges = { free: 0, guaranteed: 0 };
+  st(g).essence = 1000;
+  return { g, ...rec };
+}
+
 /** The matter a seed must keep clear of (game.ts seedObstacles): every body, as the spacing rule sizes it. */
 const bodyR = (c: Creature) => Math.max(B.SEED_BODY_MIN_R * R, B.SEED_BODY_FROM_RG * c.radius);
 /** Luz that came in as gifts (the first seed's «+5 · primera semilla»): not part of a seed's price. */
@@ -127,6 +139,66 @@ describe('the Sembrar button (ADR-031)', () => {
     const blocked = (rec.log.get('seedBlocked') ?? []) as GameEvents['seedBlocked'][];
     expect(blocked.map((e) => e.reason)).toEqual(['full', 'full']);
     expect(blocked.every((e) => e.crowded === true)).toBe(true);
+  });
+
+  // Gremlin v0.028 #2: right after the first seed a nearly empty Ø128 dish read «Sembrar · Sin sitio» under «Caben 2
+  // más»: the button planned for the classic world's look-alike O4i (16.5 cells at R 13), which a new player cannot
+  // sow yet, and one body near the middle then left no spot anywhere.
+  it('a new player\'s Ø128 dish keeps a safe spot beside its first creature', () => {
+    const { g } = smallDish();
+    // The first seed, still forming in the middle (the dish looked empty: it incubates unlit).
+    const first = creature({ id: 1, x: 116, y: 116, radius: 6, state: 'born', age: 30 });
+    g.tick(0.1, report([first], [], 100));
+    expect(g.state.species).toHaveLength(0); // no look-alike form can be sown yet
+    expect(g.view().seedPrice!.full).toBe(false);
+    const spot = g.view().sowSpot;
+    expect(spot).not.toBeNull();
+    const spec = g.actions.sow!()!;
+    expect(spec).not.toBeNull();
+    const seedR = Math.max(spec.radius, spec.pattern ? Math.max(spec.pattern.w, spec.pattern.h) / 2 : 0);
+    expect(Math.hypot(spec.x - first.x, spec.y - first.y)).toBeGreaterThanOrEqual(seedR + bodyR(first) + B.SEED_GAP * R - 1e-6);
+    expect(64 - Math.hypot(spec.x - 116, spec.y - 116)).toBeGreaterThanOrEqual(seedR + B.SEED_RIM_MARGIN * R - 1e-6);
+  });
+
+  // Gremlin v0.028 #2: in session 2 the button flipped «Sin sitio» ⇄ «4 de luz» every 2–5 s as a body crossed the only
+  // free spot. The room closes at once and opens only after SOW_ROOM_SETTLE_S of room in a row; a tap obeys it.
+  it('the button\'s room closes at once and opens only once a spot has kept its room a while', () => {
+    const { g, log } = smallDish();
+    // A big body in the middle leaves no spot; off to one side it leaves one.
+    const blocking = [creature({ id: 1, x: 116, y: 116, radius: 20 })];
+    const aside = [creature({ id: 1, x: 156, y: 116, radius: 6 })];
+    let step = 100;
+    const feed = (bodies: typeof blocking, seconds: number) => {
+      const seen: boolean[] = [];
+      for (let t = 0; t < seconds - 1e-9; t += 0.2) {
+        step += 10;
+        g.tick(0.2, report(bodies, [], step));
+        seen.push(g.view().sowSpot !== null);
+      }
+      return seen;
+    };
+    expect(feed(aside, 0.4).every(Boolean)).toBe(true); // a fresh run has room
+    expect(feed(blocking, 0.2)).toEqual([false]); // closed at once
+    // The body comes and goes every 0.6 s: the button stays on «Sin sitio», no flicker.
+    for (let k = 0; k < 5; k++) {
+      expect(feed(aside, 0.6).some(Boolean)).toBe(false);
+      expect(feed(blocking, 0.6).some(Boolean)).toBe(false);
+    }
+    // …and a tap there sows nothing and charges nothing, whatever the gesture.
+    const wallet = g.state.essence;
+    step += 10;
+    g.tick(0.2, report(aside, [], step));
+    expect(g.view().sowSpot).toBeNull();
+    expect(g.actions.sow!()).toBeNull();
+    expect(g.actions.sow!({ at: { x: 76, y: 116 } })).toBeNull();
+    expect(g.state.essence).toBe(wallet);
+    expect(((log.get('seedBlocked') ?? []) as GameEvents['seedBlocked'][]).at(-1)).toMatchObject({ reason: 'full', crowded: true });
+    // Room that lasts opens the button after SOW_ROOM_SETTLE_S, and the tap sows then.
+    const open = feed(aside, C.SOW_ROOM_SETTLE_S + 0.4);
+    const firstOpen = open.indexOf(true);
+    expect(firstOpen).toBeGreaterThanOrEqual(Math.floor(C.SOW_ROOM_SETTLE_S / 0.2) - 2);
+    expect(open.slice(firstOpen).every(Boolean)).toBe(true);
+    expect(g.actions.sow!()).not.toBeNull();
   });
 
   it('a seed that never takes gives back what it cost', () => {

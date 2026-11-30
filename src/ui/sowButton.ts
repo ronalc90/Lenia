@@ -52,9 +52,14 @@ export interface SowModel {
   sure: boolean;
   /** A hold sows a big seed (bought). */
   big: boolean;
+  /**
+   * «Sin sitio»: the dish has room by its count but no safe spot now (GameView.sowSpot null). Gremlin v0.028 #2: the
+   * room meter over the button reads this too («Sin sitio seguro ahora», never «Caben 2 más» beside «Sin sitio»).
+   */
+  noSpot: boolean;
 }
 
-const OFF: SowModel = { state: 'off', label: TEXT.sow, sub: TEXT.sowFree, hint: null, disabled: true, luck: null, sure: false, big: false };
+const OFF: SowModel = { state: 'off', label: TEXT.sow, sub: TEXT.sowFree, hint: null, disabled: true, luck: null, sure: false, big: false, noSpot: false };
 
 /** What the button shows for this view. Only the sessions cycle has it; a finished run has none. */
 export function sowModel(v: GameView): SowModel {
@@ -64,7 +69,7 @@ export function sowModel(v: GameView): SowModel {
   const luck = luckIn && luckIn.need > 0 ? { on: Math.min(luckIn.need, Math.max(0, luckIn.fails)), of: luckIn.need } : null;
   const sure = !!luck && luckIn!.fails >= luckIn!.need;
   const big = !!v.tools.longPress;
-  const base = { label: TEXT.sow, luck, sure, big };
+  const base = { label: TEXT.sow, luck, sure, big, noSpot: false };
   // Session 1, the first seed planted: VELA talks before the clock starts (a calm wait, never red).
   if (se.phase === 'ready' && se.tutorialHold) return { ...base, state: 'wait', sub: STRINGS.seedWait, hint: null, disabled: true };
   // (ADR-027 v0.027) The run's Nevera creature is still waking (a slow device): the game holds the seeds and the clock.
@@ -73,7 +78,7 @@ export function sowModel(v: GameView): SowModel {
   if (v.seedPrice?.full) return { ...base, state: 'full', sub: TEXT.sowFull(room), hint: TEXT.dishFull(room), disabled: true };
   if (v.seedsGrowing) return { ...base, state: 'growing', sub: STRINGS.seedWait, hint: null, disabled: true };
   // Under its count, but no spot has room (the game never sows inside the spacing margin): the same grey, its reason.
-  if (v.sowSpot === null) return { ...base, state: 'full', sub: TEXT.sowNoRoom, hint: TEXT.dishNoRoom, disabled: true };
+  if (v.sowSpot === null) return { ...base, state: 'full', sub: TEXT.sowNoRoom, hint: TEXT.dishNoRoom, disabled: true, noSpot: true };
   const hint = sure ? TEXT.sowSure : null;
   // The first seed of the game is the sure creature, on the house (game.ts plantFirst).
   const firstFree = !!se.first && se.phase === 'ready';
