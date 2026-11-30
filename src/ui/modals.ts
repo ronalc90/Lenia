@@ -54,6 +54,10 @@ export class ModalHost {
   get open(): boolean {
     return this.stack.length > 0;
   }
+  /** How many modals are stacked (one back press each, src/ui/backLayers.ts). */
+  get count(): number {
+    return this.stack.length;
+  }
   find(kind: string): ModalHandle | undefined {
     return this.stack.find((m) => m.kind === kind);
   }

@@ -54,6 +54,31 @@ describe('the layers back closes (Gremlin 2 #7)', () => {
     expect(ls.closeTop()).toBe(false);
   });
 
+  it('stacked modals count one each, and back closes them one at a time (code review v0.029 #2)', () => {
+    const ls = new BackLayers();
+    const stack = ['settings', 'journal'];
+    ls.add(BACK_Z.modal, () => stack.length > 0, () => void stack.pop(), () => stack.length);
+    expect(ls.openCount()).toBe(2);
+    // The modal layer stays open after the first press: still a closed layer, not «would not close».
+    expect(ls.closeTop()).toBe(true);
+    expect(ls.openCount()).toBe(1);
+    expect(ls.closeTop()).toBe(true);
+    expect(ls.openCount()).toBe(0);
+  });
+
+  it('a sheet inside a modal is a layer of its own: the store\'s detail closes before the store', () => {
+    const ls = new BackLayers();
+    const store = layer(true);
+    const detail = layer(true);
+    ls.add(BACK_Z.modal, store.isOpen, store.close);
+    ls.add(BACK_Z.modalInner, () => store.l.open && detail.l.open, detail.close);
+    expect(ls.openCount()).toBe(2);
+    expect(ls.closeTop()).toBe(true);
+    expect(store.l.open).toBe(true);
+    expect(ls.closeTop()).toBe(true);
+    expect(ls.anyOpen()).toBe(false);
+  });
+
   it('a removed layer is forgotten', () => {
     const ls = new BackLayers();
     const a = layer(true);

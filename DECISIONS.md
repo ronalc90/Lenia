@@ -795,10 +795,13 @@ ADR that supersedes the old one.
   top one and the player stays in the game. The layers are the ones Escape closes (modals, the Bestiary drawer, a
   creature card, the Tree and its node sheet, the price and behaviour-guide sheets, a Momento card, the store and the
   wardrobe), registered in `src/ui/backLayers.ts` by stacking level. With nothing open, back leaves as on any page.
-- **How:** while any layer is open the page keeps **one** history entry of its own (`src/platform/backTrap.ts`, a pure
-  state machine with tests). A layer closed another way (its ✕, Escape, a tap outside) makes the page go back over
-  its entry, so one press leaves afterwards; an entry left by a reload is taken away; a layer that refuses to close
-  never strands the player (the next back leaves). A layer that opened without a touch gets its entry at the player's
-  next touch, because Chrome skips entries added without user activation.
+- **How:** each open layer gets **one** history entry of the page's own, pushed when it opens
+  (`src/platform/backTrap.ts`, a pure state machine with tests); each back press pops one and closes the top layer, so
+  the Tree and its node sheet take two presses (code review v0.029: one shared entry let the second press leave the
+  game). Layers closed another way (their ✕, Escape, a tap outside) make the page go back over their entries, so one
+  press leaves afterwards; entries left by a reload are taken away; a layer that refuses to close never strands the
+  player (the next back leaves). An entry is pushed only after a touch or a key since the page's last push or arrival,
+  because Chrome's back button skips an entry the page pushed from without one: a layer that opened by itself gets its
+  entry at the player's next touch.
 - **Consequences:** the game never traps the history with nothing open. Gremlin test `tests/e2e/gremlin/22`. Not
   verifiable headless: Chrome's skip of entries added without a touch (Playwright's `goBack` bypasses it).

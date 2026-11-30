@@ -894,8 +894,11 @@ export function openStore(o: StoreUIOptions): StoreUIHandle {
   setTab(tab);
 
   let closed = false;
-  // «Back» in a browser tab does what Escape does: the detail first, then the store (Gremlin 2 #7).
-  const offBack = backLayers.add(BACK_Z.modal, () => !closed, () => (detail.hidden ? close() : closeDetail()));
+  // «Back» in a browser tab does what Escape does: the detail first, then the store (Gremlin 2 #7). The detail is a layer
+  // of its own (code review v0.029 #2: as one layer, closing the detail read as «would not close» and back stuck).
+  const offBackStore = backLayers.add(BACK_Z.modal, () => !closed, () => close());
+  const offBackDetail = backLayers.add(BACK_Z.modalInner, () => !closed && !detail.hidden && detail.classList.contains('in'), () => closeDetail());
+  const offBack = () => (offBackStore(), offBackDetail());
   function close(): void {
     if (closed) return;
     closed = true;

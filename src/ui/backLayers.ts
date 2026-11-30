@@ -19,6 +19,8 @@ export const BACK_Z = {
   sheet: 55,
   /** Settings, the Journal and the other modals; the store and the wardrobe (--bl-z-modal). */
   modal: 60,
+  /** A sheet inside a modal: the store's item detail, over the store. */
+  modalInner: 61,
 } as const;
 
 interface Layer {
@@ -27,15 +29,17 @@ interface Layer {
   n: number;
   isOpen(): boolean;
   close(): void;
+  /** How many it counts for while open: a host of stacked modals counts each (one back press each). */
+  count?: () => number;
 }
 
 export class BackLayers {
   private readonly layers: Layer[] = [];
   private n = 0;
 
-  /** A layer back can close. Returns its remover. */
-  add(z: number, isOpen: () => boolean, close: () => void): () => void {
-    const l: Layer = { z, n: this.n++, isOpen, close };
+  /** A layer back can close; `count`: how many layers it holds while open (stacked modals), 1 by default. Returns its remover. */
+  add(z: number, isOpen: () => boolean, close: () => void, count?: () => number): () => void {
+    const l: Layer = { z, n: this.n++, isOpen, close, count };
     this.layers.push(l);
     return () => {
       const i = this.layers.indexOf(l);
@@ -48,13 +52,21 @@ export class BackLayers {
     return false;
   }
 
-  /** Close the highest open layer; false when none was open or it would not close. */
+  /** How many layers are open: one back press each (src/platform/backTrap.ts keeps one history entry per layer). */
+  openCount(): number {
+    let n = 0;
+    for (const l of this.layers) if (l.isOpen()) n += Math.max(1, l.count?.() ?? 1);
+    return n;
+  }
+
+  /** Close the highest open layer (one of a stack); false when none was open or nothing closed. */
   closeTop(): boolean {
     let top: Layer | null = null;
     for (const l of this.layers) if (l.isOpen() && (!top || l.z > top.z || (l.z === top.z && l.n > top.n))) top = l;
     if (!top) return false;
+    const before = this.openCount();
     top.close();
-    return !top.isOpen();
+    return this.openCount() < before;
   }
 }
 

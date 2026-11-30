@@ -546,7 +546,7 @@ class BiolumaUI implements UI {
     this.bindBus();
     this.bindKeys();
     // «Back» in a browser tab closes these as Escape does, the top one first (Gremlin 2 #7, ./backLayers).
-    backLayers.add(BACK_Z.modal, () => this.modals.open, () => void this.modals.closeTop());
+    backLayers.add(BACK_Z.modal, () => this.modals.open, () => void this.modals.closeTop(), () => this.modals.count);
     backLayers.add(BACK_Z.drawer, () => this.bestiaryOpen, () => this.openBestiary(false));
     backLayers.add(BACK_Z.card, () => !!this.card, () => this.closeCard());
     this.bindResize();
