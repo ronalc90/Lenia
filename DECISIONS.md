@@ -784,3 +784,21 @@ ADR that supersedes the old one.
     offers 999 levels (with the finger the tapper completed all 199 at session 23 and then had nothing to buy).
   - G3 ("tapping pays") is measured with the same tree: each session of the idle player is replayed by the tapper
     (no Nutrientes, no Spark: the taps on the dish alone).
+
+## ADR-032: «Back» in a browser tab closes the open layer
+
+- **Status:** Accepted (2026-11-30, v0.029). Source: adversarial QA «Gremlin 2» #7 and its ambiguous rule A4: in a
+  phone's browser tab, with Settings open, Android's back gesture left the game for the previous page; Escape closed
+  the panel. No rule said what back should do.
+- **Decision:** in a plain browser tab (not a native shell, not a portal iframe, not the installed Android app, which
+  keeps its own trap in `src/platform/platform.ts`), back does what Escape does while a layer is open: it closes the
+  top one and the player stays in the game. The layers are the ones Escape closes (modals, the Bestiary drawer, a
+  creature card, the Tree and its node sheet, the price and behaviour-guide sheets, a Momento card, the store and the
+  wardrobe), registered in `src/ui/backLayers.ts` by stacking level. With nothing open, back leaves as on any page.
+- **How:** while any layer is open the page keeps **one** history entry of its own (`src/platform/backTrap.ts`, a pure
+  state machine with tests). A layer closed another way (its ✕, Escape, a tap outside) makes the page go back over
+  its entry, so one press leaves afterwards; an entry left by a reload is taken away; a layer that refuses to close
+  never strands the player (the next back leaves). A layer that opened without a touch gets its entry at the player's
+  next touch, because Chrome skips entries added without user activation.
+- **Consequences:** the game never traps the history with nothing open. Gremlin test `tests/e2e/gremlin/22`. Not
+  verifiable headless: Chrome's skip of entries added without a touch (Playwright's `goBack` bypasses it).
