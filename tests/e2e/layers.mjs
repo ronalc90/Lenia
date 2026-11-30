@@ -55,6 +55,20 @@ async function runCase(c) {
   const tap = async (x, y) => (c.mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const box = (sel) => page.locator(sel).first().boundingBox().catch(() => null);
   const visible = (sel) => page.locator(sel).first().isVisible().catch(() => false);
+  // Waits (up to `ms`) until `sel` is on screen and has kept its place for two reads 120 ms apart: a sheet still
+  // sliding in on a loaded software-GL machine took a tap meant for it (v0.029 gates: 700 ms after the tap the node's
+  // sheet was still below the screen).
+  const atRest = async (sel, ms = 6000) => {
+    const t0 = Date.now();
+    let last = null;
+    while (Date.now() - t0 < ms) {
+      const b = await box(sel);
+      if (b && b.y < c.height && last && Math.abs(b.y - last.y) < 0.5 && Math.abs(b.x - last.x) < 0.5) return true;
+      last = b;
+      await page.waitForTimeout(120);
+    }
+    return false;
+  };
   /** What a finger at the centre of `sel` would hit: '' when it is the element itself, else the cover. */
   const cover = (sel) =>
     page.evaluate((sel) => {
@@ -265,9 +279,11 @@ async function runCase(c) {
     if (id) {
       await tapSel(`.rt-node[data-id="${id}"]`);
       await page.waitForTimeout(700);
+      await atRest('.rt-sheet.show');
       // A player scrolls the sheet down to it.
       await page.evaluate(() => document.querySelector('.rt-sheet.show .rt-pricebox')?.scrollIntoView({ block: 'center' }));
       await page.waitForTimeout(250);
+      await atRest('.rt-sheet.show .rt-pricebox');
       await tapSel('.rt-sheet.show .rt-pricebox');
       await page.waitForTimeout(500);
       const why = await page.evaluate(() => {
