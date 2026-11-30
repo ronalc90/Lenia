@@ -1056,7 +1056,17 @@ class BiolumaUI implements UI {
       if (x < d.left || y < d.top || x > d.right || y > d.bottom) return null;
       return new DOMRect(x - size / 2, y - size / 2, size, size);
     };
-    if (id === 'dish') return q('.bl-dish');
+    if (id === 'dish') {
+      const d = q('.bl-dish');
+      // A phone on its side (Gremlin 2 #1): the round dish sits left of the panel's centre, beside the Sembrar column;
+      // VELA's spotlight and hints aim at the dish, not the panel (code review v0.029).
+      if (d && this.sowSide && this.camera.homeOffsetX) {
+        const s = Math.min(d.width, d.height);
+        const cx = d.left + d.width / 2 + this.camera.homeOffsetX;
+        return new DOMRect(cx - s / 2, d.top + (d.height - s) / 2, s, s);
+      }
+      return d;
+    }
     if (id === 'hud.essence') return q('.hud-ess');
     // Session clock and research tree are mounted by their own modules, maybe outside this root.
     if (id === 'hud.clock') return q('.ss-hud', document);
