@@ -684,6 +684,8 @@ function boot(): void {
     // The brief and the dish's labels share one placement (src/ui/labelPlace.ts): never on top of each other.
     creatureBodies: () => ui.creatureBodies(),
     onBriefBox: (box) => ui.keepClear(box),
+    // Gremlin v0.028 #6: a brief label never covers the pause card's «Seguir»; it waits for the card to go.
+    briefHeld: () => ui.pauseCardOpen,
     speciesPortrait: (sid) => game.view().species.find((sp) => sp.id === sid)?.portrait ?? null,
     speciesInfo: (sid) => speciesInputFromView(game.view(), sid),
     onShowUpgrade: (id) => ui.reveal(`upgrade.${id}`),

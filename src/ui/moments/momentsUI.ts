@@ -30,6 +30,7 @@ import { restartClass } from '../art/motion';
 import { BACK_Z, backLayers } from '../backLayers';
 import { placeLabel, type LabelObstacles, type LabelPlacement, type LabelRequest } from '../labelPlace';
 import { Portrait } from '../story/portraits';
+import { briefStep } from './briefHold';
 import { behaviorRowsHtml, createBehaviorGuideSheet, type BehaviorGuideSheet, type ExtraBooster } from './behavior-guide';
 import { createHelp, type HelpSheet } from './help';
 import { moIcon } from './icons';
@@ -67,6 +68,11 @@ export interface MomentsUIOptions {
   creatureBodies?(): { readonly discs: ArrayLike<number>; readonly n: number } | null;
   /** Where the brief is (dish px), null when it is gone: the dish's own labels keep out of it (overlay.keepClear). */
   onBriefBox?(box: { l: number; t: number; r: number; b: number } | null): void;
+  /**
+   * The player's pause card is up: a brief label waits unseen and its ~3 s start again when the card goes (Gremlin
+   * v0.028 #6, seen again on v0.029: «¡Semilla! ¡Gratis!» came up over the card and covered «Seguir»).
+   */
+  briefHeld?(): boolean;
   /** Bestiary portrait of a species, for the "new species" diagram. */
   speciesPortrait?(speciesId: string): Pattern | null;
   /** The card's primary button (e.g. 'sterilize' → actions.sterilizeDish()). */
@@ -939,6 +945,8 @@ export function createMomentsUI(root: HTMLElement, moments: Moments, opts: Momen
       chip ? `<span class="mo-brief-chip t-${chip.tone}">${escapeHtml(chip.text[lang])}</span>` : ''
     }`;
     briefEl.hidden = false;
+    // Under the player's pause card it waits unseen from its first frame (briefHeld).
+    briefEl.style.visibility = opts.briefHeld?.() ? 'hidden' : '';
     briefEl.classList.toggle('rm', rm());
     restartClass(briefEl, 'show');
     layer.classList.add('on');
@@ -1309,8 +1317,16 @@ export function createMomentsUI(root: HTMLElement, moments: Moments, opts: Momen
       }
     }
     if (brief) {
-      if (real - brief.at > BRIEF_MS / 1000 + 0.2) endBrief();
-      else placeBrief(real);
+      const step = briefStep(!!opts.briefHeld?.(), real - brief.at, BRIEF_MS / 1000 + 0.2);
+      if (step === 'hold') {
+        brief.at = real;
+        briefEl.style.visibility = 'hidden';
+        tellBriefBox(null);
+      } else if (step === 'end') endBrief();
+      else {
+        briefEl.style.visibility = '';
+        placeBrief(real);
+      }
     }
     if (anyOn()) raf = requestAnimationFrame(loop);
   }
