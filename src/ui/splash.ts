@@ -122,7 +122,8 @@ export function createSplash(root: HTMLElement, opts: SplashOptions): Splash {
   );
   const relabel = () => {
     tag.textContent = t('splashTagline');
-    plateLabel.textContent = t('splashPlate');
+    // When it wraps (a narrow screen, a large system font: Gremlin v0.028 #4), the «·» ends the first line.
+    plateLabel.textContent = t('splashPlate').replace(/ · /g, '\u00a0· ');
     (tap.lastChild as HTMLElement).textContent = t('splashTap');
     credit.textContent = t('splashCredit');
     const cur = opts.lang?.();

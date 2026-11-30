@@ -2861,6 +2861,19 @@
     font-size: var(--bl-fs-small) !important;
   }
 }
+/* The wordmark is ~5.5 em wide with its tracking, so a screen under 18.5 rem (+ margins) takes the next token down
+   (Gremlin v0.028 #4: a large system font set it at 72 px, 396 px wide on a 390-px phone). The queries are in em, so
+   they follow the system font size; at the default size they only touch screens under 296 px. */
+@media (max-width: 18.5em) {
+  .splash-word {
+    font-size: var(--bl-fs-display);
+  }
+}
+@media (max-width: 14.5em) {
+  .splash-word {
+    font-size: var(--bl-fs-headline);
+  }
+}
 .splash-word .sw-t {
   display: block;
   background: linear-gradient(180deg, #ffffff 0%, #d8f4ff 50%, #8fd6f5 100%);
@@ -3969,11 +3982,15 @@
   margin-top: 6px;
 }
 
-/* Build identity: once, in the title's top-left corner (B-13), and at the end of Settings. */
+/* Build identity: once, in the title's top-left corner (B-13), and at the end of Settings. It stops short of the
+   language and sound controls (172 px with their margin) and wraps rather than run under them (a large system
+   font on a narrow phone, Gremlin v0.028 #4). */
 .splash-ver {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
   top: max(14px, env(safe-area-inset-top));
+  max-width: calc(100% - 200px);
+  overflow-wrap: anywhere;
   margin: 0;
   font: 500 var(--bl-fs-caption)/1.2 var(--bl-font-ui);
   font-variant-numeric: tabular-nums;
