@@ -899,7 +899,7 @@ export const CONTACT_WARN_S = 2;
   - «Datos count light made, collected or swept»;
   - «a pipette takes a ripe drop every cycle and never one below half»;
   - «tapping a drop a pipette is heading for sends the pipette elsewhere»;
-  - «collection works while the dish is paused»;
+  - «collection works while VELA's line holds the dish (t_collect), not under the player's pause» (Gremlin v0.028 #1);
   - «a session restored mid-run sweeps its drops».
 - `sessions.test.ts`:
   - QA#4/#7 «the first-ever session starts empty and the player's first tap plants the sure creature without starting

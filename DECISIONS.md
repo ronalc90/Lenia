@@ -746,11 +746,18 @@ ADR that supersedes the old one.
     to a **streak**. The streak multiplies all Luz that comes in while it lasts (`1 + STREAK_STEP · n`, capped), drains
     after `STREAK_GRACE_S` and never resets at once. Every `CHISPAZO_EVERY`-th hit pays ×`CHISPAZO_MULT` and throws
     glimmers; a glimmer not caught settles as a loose drop. At most `TAP_HITS_MAX_PER_S` hits a second pay.
+    *(Amendment v0.029, Gremlin v0.028 #1 and #11: the player's pause, a sheet or a card freezes the hand: a tap or a
+    sweep collects and pays nothing and the light waits in its drop. This replaces code review v0.027 #1's «a paused
+    tap may still collect its drop»; only VELA's line holds the dish with the hand free (t_collect, the Spark). Several
+    fingers that land and lift together are one tap, one pulse, never one per finger.)*
   - Sowing is a button: the game picks the safest free spot (`findFreeSpot`), or the nearest safe spot to where the
     seed is dragged; it is never refused for spacing. *(Amendment v0.028, code review of v0.027: when the dish has no
     safe spot at all, the button greys out with «Sin sitio» and charges nothing, and a tap names «Placa más grande»;
     the game never sows inside the spacing margin. Goma-erased seeds get no refund and count neither as failures nor
-    toward the sure seed, so sow → erase is not a free loop.)*
+    toward the sure seed, so sow → erase is not a free loop.)* *(Amendment v0.029, Gremlin v0.028 #2: the button,
+    the «Caben N más / Sin sitio» line and every sowing gesture read one room verdict; it closes at once when no spot
+    has room and reopens only after a spot has kept its room `SOW_ROOM_SETTLE_S`, so a passing swimmer does not make
+    the button flicker. The button plans for a world's look-alike forms only once they can be sown.)*
   - A seed that never becomes stable refunds its price, and after `SEED_FAIL_PITY` failures the next seed is sure. A
     stable creature that dies of glass, fusion or lost shape adds `DEATH_BURST_SECONDS` of its Luz/s to its drop. The
     first death of each cause ever pays `FIRST_ACCIDENT_DATOS`. A contact is worded only when the player can act.

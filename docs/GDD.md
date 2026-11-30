@@ -386,6 +386,8 @@ Todo se controla con un pulgar sobre la placa y un panel inferior; no hay gestos
 > | Arrastrar | Del botón a la placa | Eliges sitio; se **ajusta** al sitio seguro más cercano. **Nunca se rechaza** por estar cerca. |
 >
 > La racha nunca cae de golpe: tras 1 s sin acertar baja 8 toques por segundo, y se congela con la placa en pausa.
+>
+> **(Corrección v1.5, ADR-031, enmienda v0.029)** Con la pausa del jugador, una hoja o una tarjeta abierta **la mano se congela**: tocar o barrer no recoge ni paga, y la luz espera en su gota. Solo la frase de VELA para la placa con la mano libre (la gota de «recoger» del tutorial, el Destello). Varios dedos que tocan y se levantan a la vez son **un** toque, nunca uno por dedo. El botón Sembrar, la línea «Caben N más / Sin sitio» y el gesto de sembrar leen el mismo veredicto de sitio: se cierra al instante y solo se reabre cuando un hueco lleva 1,5 s libre.
 
 | Gesto | Dónde | Acción | Desde cuándo |
 |---|---|---|---|
