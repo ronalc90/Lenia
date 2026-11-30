@@ -45,6 +45,7 @@ import type { Result } from '../../store/providers/types';
 import type { StoreController } from '../../store/store';
 import { el, ensureStyles, iconEl, namePlate, swatch, toaster, type Toaster } from './dom';
 import { sicon } from './icons';
+import { BACK_Z, backLayers } from '../backLayers';
 import { createMusicDemo, type MusicDemo } from './music-demo';
 import {
   PreviewLoop,
@@ -893,9 +894,12 @@ export function openStore(o: StoreUIOptions): StoreUIHandle {
   setTab(tab);
 
   let closed = false;
+  // «Back» in a browser tab does what Escape does: the detail first, then the store (Gremlin 2 #7).
+  const offBack = backLayers.add(BACK_Z.modal, () => !closed, () => (detail.hidden ? close() : closeDetail()));
   function close(): void {
     if (closed) return;
     closed = true;
+    offBack();
     store.cancelCheckout();
     stopMusic();
     offChanged();

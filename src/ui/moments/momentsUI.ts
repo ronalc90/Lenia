@@ -27,6 +27,7 @@ import { BRIEF_MS } from '../../moments/config';
 import type { Moments } from '../../moments/moments';
 import type { Chip, MomentAction, MomentId, MomentView, UiTarget, VelaMood } from '../../moments/types';
 import { restartClass } from '../art/motion';
+import { BACK_Z, backLayers } from '../backLayers';
 import { placeLabel, type LabelObstacles, type LabelPlacement, type LabelRequest } from '../labelPlace';
 import { Portrait } from '../story/portraits';
 import { behaviorRowsHtml, createBehaviorGuideSheet, type BehaviorGuideSheet, type ExtraBooster } from './behavior-guide';
@@ -903,6 +904,8 @@ export function createMomentsUI(root: HTMLElement, moments: Moments, opts: Momen
     }
   };
   window.addEventListener('keydown', onKey);
+  // «Back» in a browser tab dismisses the card as Escape does (Gremlin 2 #7); an open guide over it closes first.
+  const offBack = backLayers.add(BACK_Z.moment, () => !!act && act.phase !== 'exit', () => close('dismiss'));
 
   // ───────────── brief labels ─────────────
 
@@ -1390,6 +1393,7 @@ export function createMomentsUI(root: HTMLElement, moments: Moments, opts: Momen
       disposed = true;
       for (const off of offs) off();
       window.removeEventListener('keydown', onKey);
+      offBack();
       if (raf) cancelAnimationFrame(raf);
       guideSheet?.dispose();
       tellBriefBox(null);

@@ -27,6 +27,7 @@ import {
 } from '../../moments/behaviors';
 import { BEHAVIOR_COLOR } from '../../core/palette';
 import { moIcon } from './icons';
+import { BACK_Z, backLayers } from '../backLayers';
 import { Illustration } from './illustrations';
 import { MS, tr } from './strings';
 
@@ -288,10 +289,13 @@ export function createBehaviorGuideSheet(root: HTMLElement, opts: BehaviorGuideO
     },
     dispose() {
       window.removeEventListener('keydown', onKey);
+      offBack();
       guide?.dispose();
       layer.remove();
     },
   };
+  // «Back» in a browser tab closes it as Escape does (Gremlin 2 #7).
+  const offBack = backLayers.add(BACK_Z.sheet, () => open, () => api.close());
   close.addEventListener('click', () => api.close());
   scrim.addEventListener('click', () => api.close());
   const onKey = (e: KeyboardEvent) => {

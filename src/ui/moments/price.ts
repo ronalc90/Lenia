@@ -17,6 +17,7 @@
  * the price; 'gain' = green with ×, + or − (a discount is a gain); 'off' = grey ×1.
  */
 import { moIcon, type MoIconName } from './icons';
+import { BACK_Z, backLayers } from '../backLayers';
 
 /** 'cost' / 'gain' / 'off' are the meaning colours (--bl-cost / --bl-gain / --bl-off); the rest are older tones. */
 export type PriceTone = 'info' | 'good' | 'warn' | 'bad' | 'grey' | 'cost' | 'gain' | 'off';
@@ -195,9 +196,12 @@ export function createPriceSheet(root: HTMLElement, opts: { reduceMotion?(): boo
     },
     dispose() {
       window.removeEventListener('keydown', onKey);
+      offBack();
       layer.remove();
     },
   };
+  // «Back» in a browser tab closes it as Escape does (Gremlin 2 #7).
+  const offBack = backLayers.add(BACK_Z.sheet, () => open, () => api.close());
   return api;
 }
 

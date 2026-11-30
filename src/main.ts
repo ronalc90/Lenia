@@ -21,6 +21,7 @@ import { clearDish as clearSavedDish, clearSave, loadSave, offlineSeconds, verif
 // Art tokens (--bl-*) before every module stylesheet (docs/ARTE.md §12).
 import './ui/art/art.css';
 import { createUI } from './ui/ui';
+import { backLayers } from './ui/backLayers';
 import { createIntro, INTRO_STORAGE_KEY, introSeen, mountIntroEntry, type Intro } from './ui/intro';
 import { LOOK_STORAGE_KEY } from './ui/art/characters/people';
 import { createAudio } from './audio/audio';
@@ -917,7 +918,8 @@ function boot(): void {
   window.addEventListener('pointercancel', fingerUp, { passive: true });
 
   const detector = createDetector();
-  const platform: Platform = initPlatform({ onPause: () => save('sync') });
+  // In a browser tab, back closes the open sheet, drawer, card or modal and stays in the game (Gremlin 2 #7).
+  const platform: Platform = initPlatform({ onPause: () => save('sync'), layers: backLayers });
   platformRef = platform;
   game.setGridSize(gridW, gridH);
   audio.setDishSize?.(gridW, gridH);

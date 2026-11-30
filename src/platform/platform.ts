@@ -34,7 +34,12 @@
  * `ui.handleBack()` does not exist yet: it should run the same branch as the Escape key in
  * ui.ts bindKeys() and return whether something was closed. Without `onBack`, a back press sends a
  * synthetic Escape and a second press within 2 s minimises the app.
+ *
+ * In a browser tab (no native shell, no portal iframe, not the installed Android app) `layers` (src/ui/backLayers.ts)
+ * makes back close the open layer and stay in the game; with nothing open, back leaves as usual (./backTrap.ts).
  */
+
+import { installBackTrap, TRAP_KEY, type BackHost } from './backTrap';
 
 export type PlatformKind = 'web' | 'pwa' | 'twa' | 'electron' | 'capacitor';
 export type PlatformOS = 'android' | 'ios' | 'windows' | 'macos' | 'linux' | 'other';
@@ -129,6 +134,11 @@ export interface Platform extends PlatformInfo {
 export interface PlatformOptions {
   /** Android back button / TWA back gesture. Return true when the game consumed it. */
   onBack?: () => boolean;
+  /**
+   * The layers back closes in a browser tab (src/ui/backLayers.ts): while one is open the page keeps one history entry
+   * of its own, so back closes the top layer instead of leaving the game (Gremlin 2 #7, ./backTrap.ts).
+   */
+  layers?: BackHost;
   /** Capacitor: app sent to background. */
   onPause?: () => void;
   /** Capacitor: app back in the foreground. */
@@ -283,7 +293,7 @@ export function initPlatform(opts: PlatformOptions = {}): Platform {
     call('SystemBars', 'setStyle', { style: 'DARK' }); // light icons on the dark game background
   } else if (info.kind === 'twa' || (info.kind === 'pwa' && info.os === 'android')) {
     // Installed web app on Android: trap one history entry so the back gesture reaches the game.
-    const trap = () => w.history.pushState({ biolumaBackTrap: true }, '');
+    const trap = () => w.history.pushState({ [TRAP_KEY]: true }, '');
     trap();
     const onPopState = () => {
       let leaving = false;
@@ -295,6 +305,9 @@ export function initPlatform(opts: PlatformOptions = {}): Platform {
     };
     w.addEventListener('popstate', onPopState);
     cleanups.push(() => w.removeEventListener('popstate', onPopState));
+  } else if (!info.native && !info.portal && opts.layers) {
+    // A browser tab (or an installed app off Android): back closes the open layer, and leaves when none is open.
+    cleanups.push(installBackTrap(w, opts.layers));
   }
 
   // PWA install prompt (Chromium). Never offered inside native shells or portal iframes.

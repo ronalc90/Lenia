@@ -23,6 +23,7 @@ import { copyPick } from './copyPick';
 import { HandGather } from './handGather';
 import { offlineCardShows } from './offlineCard';
 import { installScreenGuard, PressGuard, screenChanged } from './pressGuard';
+import { BACK_Z, backLayers } from './backLayers';
 import { stackLabel, type LabelObstacles, type LabelPlacement, type StackRequest } from './labelPlace';
 import { FlyLayer, flyDuration } from './fx/fly';
 import { Readout, wholeRate } from './fx/readout';
@@ -540,6 +541,10 @@ class BiolumaUI implements UI {
     this.toasts.setMaxMs(() => (shortRunRunning(this.v?.session) ? SESSION_TOAST_MAX_MS : Infinity));
     this.bindBus();
     this.bindKeys();
+    // «Back» in a browser tab closes these as Escape does, the top one first (Gremlin 2 #7, ./backLayers).
+    backLayers.add(BACK_Z.modal, () => this.modals.open, () => void this.modals.closeTop());
+    backLayers.add(BACK_Z.drawer, () => this.bestiaryOpen, () => this.openBestiary(false));
+    backLayers.add(BACK_Z.card, () => !!this.card, () => this.closeCard());
     this.bindResize();
     this.bindGesture();
     this.bindTheme();

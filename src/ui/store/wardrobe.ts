@@ -18,6 +18,7 @@ import type { Entitlements } from '../../store/entitlements';
 import { drawHalo, drawSpark, drawSparkTrail, drawTrailParticle, drawTrailRipple, stepTrailParticle, trailBurst, type TrailParticle } from '../../store/draw';
 import { el, ensureStyles, iconEl, namePlate, swatch, toaster } from './dom';
 import { sicon, svgInner } from './icons';
+import { BACK_Z, backLayers } from '../backLayers';
 import { PreviewLoop, dishBackground, drawCreature, type DrawFn } from './preview';
 import css from './store.css?inline';
 import { tr, tx } from './strings';
@@ -285,9 +286,12 @@ export function openWardrobe(o: WardrobeOptions): WardrobeHandle {
   document.addEventListener('keydown', onKey, true);
 
   let closed = false;
+  // «Back» in a browser tab closes it as Escape does (Gremlin 2 #7).
+  const offBack = backLayers.add(BACK_Z.modal, () => !closed, () => close());
   function close(): void {
     if (closed) return;
     closed = true;
+    offBack();
     off();
     document.removeEventListener('keydown', onKey, true);
     wrap.classList.remove('in');

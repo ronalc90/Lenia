@@ -58,6 +58,7 @@ import { nightSheetTitle, nodeWhy, sheetCounters, WHY_UI } from './why';
 import { D, FAR_Z, NODE_EXTENT, PHONE_Z_MIN, TILE_HALF, Z_MAX, Z_MIN, buyPressAllowed, freeTop, gateLabelAngle, nameShift, openingCam, revealCam, scrollKeepingBuy, sheetShownAfterBuy, tapAllowed, type Area, type Cam } from './camera';
 import { treeIcon } from './icons';
 import { screenChanged } from '../pressGuard';
+import { BACK_Z, backLayers } from '../backLayers';
 import { DISH_DIAMETERS } from '../../core/dish';
 import '../art/art.css';
 import './tree.css';
@@ -1500,9 +1501,15 @@ export function createTreeView(root: HTMLElement, opts: TreeViewOptions): TreeVi
       window.removeEventListener('resize', onResize);
       window.removeEventListener('bl-story-dock', onDock);
       sheetSize?.disconnect();
+      offBack.forEach((off) => off());
       el.remove();
     },
   };
+  // «Back» in a browser tab does what Escape does here: the node sheet closes, then the Tree (Gremlin 2 #7).
+  const offBack = [
+    backLayers.add(BACK_Z.treeSheet, () => open && selected !== null, () => api.select(null)),
+    backLayers.add(BACK_Z.tree, () => open, () => opts.onClose?.()),
+  ];
   applyCam();
   return api;
 }
