@@ -410,6 +410,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
     const want = showing() ? (opts.hold?.(scene?.id ?? null) ?? null) : null;
     if (want !== held) {
       held = want;
+      clearSet = false;
       layer.classList.toggle('sty-held', held === 'hide');
       layer.classList.toggle('sty-docked', held === 'dock');
       // The Tree makes room under a docked bubble (src/ui/tree: freeArea).
@@ -457,16 +458,19 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
     return y > top ? Math.round(y) : 0;
   }
 
-  /** The clearance the box's top was last set with (px; 0 = none). */
-  let boxClear = 0;
+  /**
+   * The clearance is measured once per line, side and hold (`clearSet`): code review v0.029, re-read every frame the
+   * box dropped mid-line when «Centrar» or the speed button appeared (session-play's VELA-jump check).
+   */
+  let clearSet = false;
   function applySide(r0: DOMRect = rootRect(), target: { rect: Rect; id: TargetId } | null = null): void {
     box.classList.toggle('at-top', boxTop);
     if (boxTop) {
       // --sty-top: set by the game UI below its floating objective, so VELA never covers it; and below the dish's
       // corner buttons when she would sit on them.
-      const clear = clearTop(r0, target);
-      if (clear !== boxClear || !box.style.top) {
-        boxClear = clear;
+      if (!clearSet || !box.style.top) {
+        clearSet = true;
+        const clear = clearTop(r0, target);
         box.style.top = `max(${clear ? `${clear}px, ` : ''}var(--sty-top, 64px), calc(env(safe-area-inset-top) + 56px))`;
       }
       box.style.bottom = '';
@@ -524,6 +528,7 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
       const wantTop = held === 'dock' || (!!tg && !big ? boxOnTop(tg.rect, false, null, H) : boxTop);
       if (wantTop !== boxTop) {
         boxTop = wantTop;
+        clearSet = false;
         if (!box.hidden && !rm()) {
           hideBox();
           reenter = true;
@@ -779,16 +784,20 @@ export function createStoryUI(root: HTMLElement, story: Story, opts: StoryUIOpti
       taskInfo = null;
       // The new line takes its side before it shows: the old line leaves, the new one enters there (QA-3 N13).
       occ.clear();
-      const top = sideFor(l.target ?? null, rootRect());
+      const r0 = rootRect();
+      const top = sideFor(l.target ?? null, r0);
       if (top !== boxTop) {
         if (!rm()) hideBox();
         else box.hidden = true;
         reenter = false;
         boxTop = top;
-        applySide();
       }
       showBox();
       setLine(l);
+      // Its place for the whole line, measured now that the box holds this line's text, with its target (code
+      // review v0.029: measured before, without the target, it could move once as the line started).
+      clearSet = false;
+      applySide(r0, targetRect(l.target ?? null, r0));
       kick();
     }),
     story.on('choice', ({ options: list, deferrable }) => {
